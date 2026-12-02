@@ -20,7 +20,7 @@ function getSafeErrorMessage(error: unknown): string {
     'DATABASE_URL',
     'DIRECT_URL',
     'RAZORPAY_KEY_SECRET',
-    'RAZORPAY_WEBHOOK_SECRET',
+    'RAZORPAY_SECRET_KEY_ID',
     'AUTH_SECRET',
     'DOWNLOAD_TOKEN_SECRET',
   ];
@@ -39,19 +39,19 @@ function getSafeErrorMessage(error: unknown): string {
 export async function POST(request: Request) {
   try {
     const keyId = getRazorpayPublicKeyId();
+    const keySecret =
+      process.env.RAZORPAY_SECRET_KEY_ID?.trim() ||
+      process.env.RAZORPAY_KEY_SECRET?.trim() ||
+      '';
     const missingConfiguration = [
       ...(!isDatabaseConfigured() ? ['DATABASE_URL'] : []),
       ...(!keyId ? ['RAZORPAY_KEY_ID'] : []),
-      ...(!process.env.RAZORPAY_KEY_SECRET?.trim()
-        ? ['RAZORPAY_KEY_SECRET']
-        : []),
+      ...(!keySecret ? ['RAZORPAY_KEY_SECRET'] : []),
     ];
-    if (missingConfiguration.length || !isRazorpayTestMode()) {
+    if (missingConfiguration.length) {
       return NextResponse.json(
         {
-          error: missingConfiguration.length
-            ? `Checkout is not configured. Missing ${missingConfiguration.join(', ')} in the server environment.`
-            : 'Razorpay test mode is not configured. Set RAZORPAY_KEY_ID to a test-mode key.',
+          error: `Checkout is not configured. Missing ${missingConfiguration.join(', ')} in the server environment.`,
         },
         { status: 503 }
       );

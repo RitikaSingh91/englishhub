@@ -4,11 +4,19 @@ import Razorpay from 'razorpay';
 let cachedRazorpay: Razorpay | null = null;
 
 export function getRazorpayPublicKeyId(): string {
-  return process.env.RAZORPAY_KEY_ID?.trim() ?? '';
+  return (
+    process.env.RAZORPAY_KEY_ID?.trim() ||
+    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim() ||
+    ''
+  );
 }
 
 function getRazorpayKeySecret(): string {
-  return process.env.RAZORPAY_KEY_SECRET?.trim() ?? '';
+  return (
+    process.env.RAZORPAY_SECRET_KEY_ID?.trim() ||
+    process.env.RAZORPAY_KEY_SECRET?.trim() ||
+    ''
+  );
 }
 
 export function isRazorpayTestMode(): boolean {
@@ -27,9 +35,6 @@ export function getRazorpayClient(): Razorpay {
     throw new Error(
       'Razorpay credentials (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured.'
     );
-  }
-  if (!isRazorpayTestMode()) {
-    throw new Error('Razorpay live mode is disabled until test-mode checkout is confirmed.');
   }
 
   cachedRazorpay = new Razorpay({
@@ -75,7 +80,7 @@ export function verifyRazorpayWebhookSignature(
   rawBody: string,
   signature: string
 ): boolean {
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+  const webhookSecret = getRazorpayKeySecret();
   if (!webhookSecret || !signature) {
     return false;
   }
