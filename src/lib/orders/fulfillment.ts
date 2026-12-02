@@ -1,0 +1,277 @@
+import crypto from 'node:crypto';
+import {
+  DownloadStatus,
+  OrderStatus,
+  PaymentStatus,
+  type Order,
+} from '@prisma/client';
+import { getProductBySlug } from '@/data/products';
+import { SITE_CONFIG } from '@/data/site';
+import { getPrisma } from '@/lib/db/prisma';
+import { getRazorpayClient } from '@/lib/razorpay/server';
+import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
+import { sendPaymentConfirmationEmail } from '@/lib/orders/payment-email';
+import type { DownloadLinkItem } from '@/types/order';
+
+export function generateOrderNumber(): string {
+  const stamp = Date.now().toString(36).toUpperCase();
+  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `EH-${stamp}-${suffix}`;
+}
+
+/**
+ * Atomically and idempotently confirms a paid order, updates its Payment record,
+ * and ensures DigitalDownload entitlements exist for every purchased workbook.
+ */
+export async function fulfillPaidOrderIdempotently(params: {
+  gatewayOrderId: string;
+  gatewayPaymentId: string;
+  gatewaySignature?: string;
+  paymentMethod?: string;
+}): Promise<Order> {
+  const prisma = getPrisma();
+
+  const confirmedOrder = await prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findUnique({
+      where: { gatewayOrderId: params.gatewayOrderId },
+      include: {
+        order: {
+          include: {
+            orderItems: {
+              include: {
+                product: {
+                  include: {
+                    bundleComponents: {
+                      include: { product: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!payment || !payment.order) {
+      throw new Error('Order record not found.');
+    }
+    if (
+      Number(payment.amount) !== Number(payment.order.totalAmount) ||
+      payment.currency !== payment.order.currency
+    ) {
+      throw new Error('Stored payment amount or currency does not match the order.');
+    }
+
+    const order = payment.order;
+
+    if (
+      payment.paymentStatus === PaymentStatus.CAPTURED &&
+      payment.gatewayPaymentId !== params.gatewayPaymentId
+    ) {
+      throw new Error('A different payment has already completed this order.');
+    }
+
+    if (payment.paymentStatus !== PaymentStatus.CAPTURED) {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          gatewayPaymentId: params.gatewayPaymentId,
+          ...(params.gatewaySignature
+            ? { gatewaySignature: params.gatewaySignature }
+            : {}),
+          ...(params.paymentMethod
+            ? { paymentMethod: params.paymentMethod }
+            : {}),
+          paymentStatus: PaymentStatus.CAPTURED,
+          paidAt: new Date(),
+        },
+      });
+    }
+
+    let confirmedOrder: Order = order;
+    if (
+      order.orderStatus !== OrderStatus.CONFIRMED ||
+      order.paymentStatus !== PaymentStatus.CAPTURED
+    ) {
+      confirmedOrder = await tx.order.update({
+        where: { id: order.id },
+        data: {
+          orderStatus: OrderStatus.CONFIRMED,
+          paymentStatus: PaymentStatus.CAPTURED,
+        },
+      });
+    }
+
+    // Provision one DigitalDownload row per unique PDF workbook in the order.
+    const uniqueFiles = new Map<
+      string,
+      { productId: string; storageKey: string }
+    >();
+
+    for (const item of order.orderItems) {
+      const product = item.product;
+      if (product.bundleComponents.length > 0) {
+        for (const comp of product.bundleComponents) {
+          uniqueFiles.set(comp.product.pdfFileKey, {
+            productId: comp.product.id,
+            storageKey: comp.product.pdfFileKey,
+          });
+        }
+      } else {
+        const catalogMatch = getProductBySlug(product.slug);
+        if (catalogMatch && catalogMatch.storageObjectKeys.length > 0) {
+          for (const file of catalogMatch.storageObjectKeys) {
+            uniqueFiles.set(file.key, {
+              productId: product.id,
+              storageKey: file.key,
+            });
+          }
+        } else {
+          uniqueFiles.set(product.pdfFileKey, {
+            productId: product.id,
+            storageKey: product.pdfFileKey,
+          });
+        }
+      }
+    }
+
+    const expiresAt = new Date(
+      Date.now() + SITE_CONFIG.signedUrlExpirySeconds * 1000
+    );
+
+    for (const file of uniqueFiles.values()) {
+      await tx.digitalDownload.upsert({
+        where: {
+          orderId_productId_downloadUrlKey: {
+            orderId: order.id,
+            productId: file.productId,
+            downloadUrlKey: file.storageKey,
+          },
+        },
+        update: {},
+        create: {
+          userId: order.userId,
+          orderId: order.id,
+          productId: file.productId,
+          downloadTokenHash: hashToken(generateOpaqueToken()),
+          downloadUrlKey: file.storageKey,
+          expiresAt,
+          maxDownloads: 10,
+          downloadStatus: DownloadStatus.ACTIVE,
+        },
+      });
+    }
+
+    return confirmedOrder;
+  });
+  await sendPaymentConfirmationEmail(params.gatewayOrderId);
+  return confirmedOrder;
+}
+
+/**
+ * Checks Razorpay directly when an order is still pending so delayed callbacks
+ * or closed browser tabs still recover cleanly.
+ */
+export async function syncOrderWithRazorpayIfPending(
+  gatewayOrderId: string
+): Promise<Order | null> {
+  const prisma = getPrisma();
+  const payment = await prisma.payment.findUnique({
+    where: { gatewayOrderId },
+    include: { order: true },
+  });
+
+  if (!payment) {
+    return null;
+  }
+
+  if (
+    payment.order.orderStatus === OrderStatus.CONFIRMED &&
+    payment.order.paymentStatus === PaymentStatus.CAPTURED
+  ) {
+    return payment.order;
+  }
+
+  try {
+    const razorpay = getRazorpayClient();
+    const payments = await razorpay.orders.fetchPayments(gatewayOrderId);
+    const expectedPaise = Math.round(Number(payment.amount) * 100);
+    const confirmedPayment = payments.items?.find(
+      (p) =>
+        (p.status === 'captured' || p.status === 'authorized') &&
+        Number(p.amount) === expectedPaise &&
+        p.currency === payment.currency
+    );
+
+    if (confirmedPayment) {
+      const razorpayPayment = confirmedPayment.status === 'authorized'
+        ? await razorpay.payments.capture(confirmedPayment.id, expectedPaise, payment.currency)
+        : confirmedPayment;
+      if (razorpayPayment.status !== 'captured') return payment.order;
+      return await fulfillPaidOrderIdempotently({
+        gatewayOrderId,
+        gatewayPaymentId: razorpayPayment.id,
+        paymentMethod: razorpayPayment.method,
+      });
+    }
+  } catch (err) {
+    console.error('Razorpay order sync check failed:', err);
+  }
+
+  return payment.order;
+}
+
+/**
+ * Rotates expiring signed download tokens for a confirmed order and returns
+ * secure server download URLs.
+ */
+export async function issueFreshDownloadLinks(
+  orderId: string
+): Promise<DownloadLinkItem[]> {
+  const prisma = getPrisma();
+  const downloads = await prisma.digitalDownload.findMany({
+    where: { orderId },
+    include: { product: true },
+  });
+
+  const expiresAt = new Date(
+    Date.now() + SITE_CONFIG.signedUrlExpirySeconds * 1000
+  );
+
+  const links: DownloadLinkItem[] = [];
+
+  for (const dl of downloads) {
+    if (dl.downloadCount >= dl.maxDownloads) {
+      await prisma.digitalDownload.update({
+        where: { id: dl.id },
+        data: { downloadStatus: DownloadStatus.LIMIT_REACHED },
+      });
+      links.push({
+        label: dl.product.productName,
+        url: '',
+        expiresInSeconds: 0,
+        storageMissing: true,
+      });
+      continue;
+    }
+
+    const rawToken = generateOpaqueToken();
+    await prisma.digitalDownload.update({
+      where: { id: dl.id },
+      data: {
+        downloadTokenHash: hashToken(rawToken),
+        expiresAt,
+        downloadStatus: DownloadStatus.ACTIVE,
+      },
+    });
+
+    links.push({
+      label: `${dl.product.productName} (${dl.downloadUrlKey})`,
+      url: `/api/downloads?token=${encodeURIComponent(rawToken)}`,
+      expiresInSeconds: SITE_CONFIG.signedUrlExpirySeconds,
+    });
+  }
+
+  return links;
+}

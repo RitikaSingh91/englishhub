@@ -1,0 +1,134 @@
+.card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: clamp(1.5rem, 3.5vw, 2.25rem);
+  box-shadow: var(--shadow-sm);
+}
+
+.successHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin-bottom: 1.35rem;
+}
+
+.successIcon {
+  color: var(--color-success);
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.eyebrow {
+  margin: 0 0 0.15rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-success);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.55rem, 3vw, 2rem);
+}
+
+.muted {
+  color: var(--color-ink-muted);
+}
+
+.errorText {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.ref {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.metaBox {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-light-blue-soft);
+  border: 1px solid rgba(97, 157, 198, 0.35);
+  margin-bottom: 1.5rem;
+}
+
+.metaLabel {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+}
+
+.metaValue {
+  font-size: 0.98rem;
+  color: var(--color-ink);
+  word-break: break-word;
+}
+
+.sectionBlock {
+  margin-bottom: 1.5rem;
+}
+
+.sectionBlock h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.75rem;
+}
+
+.itemList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.itemList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  font-size: 0.94rem;
+  background-color: var(--color-cream-light);
+}
+
+.itemList li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.downloadStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.missingNotice {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-peach-soft);
+  border: 1px solid var(--color-peach);
+  font-size: 0.92rem;
+}
+
+.missingNotice p {
+  margin: 0.35rem 0 0;
+}
+
+.expiryNote {
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.9rem;
+  color: var(--color-ink-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}

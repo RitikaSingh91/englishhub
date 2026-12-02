@@ -1,0 +1,113 @@
+.hero {
+  padding: clamp(2.25rem, 4.5vw, 3.75rem) 0 clamp(2.5rem, 5vw, 4rem);
+  overflow: hidden;
+}
+
+.grid {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 3rem;
+  }
+}
+
+.content {
+  max-width: 610px;
+}
+
+.badge {
+  display: inline-block;
+  margin-bottom: 1rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-light-blue-soft);
+  border: 1px solid rgba(97, 157, 198, 0.35);
+  color: var(--color-blue-deep);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.headline {
+  margin-bottom: 1rem;
+}
+
+.lead {
+  font-size: 1.08rem;
+  color: var(--color-ink-muted);
+  margin-bottom: 1.5rem;
+  max-width: 54ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.supporting {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.mockupCol {
+  display: flex;
+  justify-content: center;
+}
+
+.mockupBackdrop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  width: 100%;
+  max-width: 440px;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(
+      circle at 25% 25%,
+      rgba(230, 237, 246, 0.85),
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 80% 75%,
+      rgba(244, 230, 230, 0.9),
+      transparent 60%
+    );
+}
+
+.bookPrimary {
+  position: relative;
+  z-index: 1;
+  transform: translate(-18px, -10px) rotate(-4deg);
+}
+
+.bookSecondary {
+  position: relative;
+  z-index: 2;
+  margin-left: -96px;
+  transform: translate(14px, 16px) rotate(4deg);
+}
+
+@media (max-width: 480px) {
+  .mockupBackdrop {
+    padding: 1rem 0.25rem;
+  }
+
+  .bookPrimary {
+    transform: translate(-8px, -6px) rotate(-3deg) scale(0.88);
+  }
+
+  .bookSecondary {
+    margin-left: -105px;
+    transform: translate(8px, 10px) rotate(3deg) scale(0.88);
+  }
+}

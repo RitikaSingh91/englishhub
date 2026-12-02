@@ -1,0 +1,3 @@
+body:has([class*="loginPage"])>header,
+body:has([class*="loginPage"])>footer{display:none}
+body:has([class*="loginPage"])>main{display:contents}

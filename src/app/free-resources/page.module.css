@@ -1,0 +1,117 @@
+.sampleGrid {
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 880px) {
+  .sampleGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.sampleCard {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+.imageWrap {
+  background-color: var(--color-cream-light);
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  justify-content: center;
+}
+
+.imageWrap img {
+  max-width: 260px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.cardBody {
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.badge {
+  align-self: flex-start;
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 0.65rem;
+}
+
+.badgePeach {
+  background-color: var(--color-peach-soft);
+  color: var(--color-peach-deep);
+}
+
+.cardBody h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.55rem;
+}
+
+.cardBody p {
+  color: var(--color-ink-muted);
+  font-size: 0.95rem;
+  margin-bottom: 1.25rem;
+}
+
+.btnRow {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.routineGrid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 820px) {
+  .routineGrid {
+    grid-template-columns: 1.3fr 0.7fr;
+  }
+}
+
+.routineBox,
+.youtubeBox {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.65rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.routineList {
+  margin: 0.85rem 0 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  color: var(--color-ink-muted);
+}
+
+.routineList strong {
+  color: var(--color-ink);
+}
+
+.btnCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}

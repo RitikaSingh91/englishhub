@@ -1,0 +1,117 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(28, 39, 51, 0.48);
+  backdrop-filter: blur(2px);
+}
+
+.drawer {
+  position: relative;
+  z-index: 1;
+  width: min(86vw, 350px);
+  height: 100%;
+  background-color: var(--color-cream-light);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -12px 0 36px rgba(28, 39, 51, 0.18);
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.25rem 1.5rem;
+  overflow-y: auto;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  background-color: var(--color-light-blue-soft);
+}
+
+.drawerNav {
+  padding: 1.25rem 0;
+  flex: 1;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0.65rem 0.95rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.link:hover {
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+}
+
+.active {
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+  border-left: 3px solid var(--color-blue-deep);
+}
+
+.drawerFooter {
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.recoveryLink {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-blue-deep);
+}

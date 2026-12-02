@@ -1,0 +1,55 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  background-color: rgba(251, 247, 243, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: var(--header-height);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--color-ink);
+  flex-shrink: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.adminBtn {
+  display: none;
+  min-height: 40px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.ctaBtn {
+  display: none;
+  min-height: 40px;
+  padding: 0.5rem 1.05rem;
+  font-size: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .adminBtn {
+    display: inline-flex;
+  }
+
+  .ctaBtn {
+    display: inline-flex;
+  }
+}

@@ -1,0 +1,30 @@
+.wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.menuButton:hover {
+  background-color: var(--color-light-blue-soft);
+  border-color: var(--color-blue);
+}
+
+@media (min-width: 980px) {
+  .wrapper {
+    display: none;
+  }
+}

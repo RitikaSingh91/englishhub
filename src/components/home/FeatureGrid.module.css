@@ -1,0 +1,25 @@
+.grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 980px) {
+  .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.honestyNote {
+  text-align: center;
+  margin: 1.75rem auto 0;
+  max-width: 62ch;
+  font-size: 0.9rem;
+  color: var(--color-ink-muted);
+}

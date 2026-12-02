@@ -1,0 +1,90 @@
+.header {
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.86rem;
+  color: var(--color-ink-muted);
+  margin-bottom: 0.85rem;
+}
+
+.category {
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+  font-weight: 700;
+}
+
+.intro {
+  font-size: 1.12rem;
+  color: var(--color-ink-muted);
+  margin-top: 0.75rem;
+}
+
+.author {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ctaBox {
+  margin-top: 2.75rem;
+  padding: 1.65rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    135deg,
+    var(--color-light-blue-soft) 0%,
+    var(--color-peach-soft) 100%
+  );
+  border: 1px solid var(--color-border-strong);
+}
+
+.ctaEyebrow {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-blue-deep);
+  margin-bottom: 0.45rem;
+}
+
+.ctaBox h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.38rem;
+}
+
+.ctaBox p {
+  margin: 0 0 1.15rem;
+  color: var(--color-ink-muted);
+}
+
+.ctaActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.relatedTitle {
+  margin-bottom: 1.35rem;
+}
+
+.relatedGrid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .relatedGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

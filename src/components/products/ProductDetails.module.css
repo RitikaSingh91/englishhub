@@ -1,0 +1,270 @@
+.page {
+  padding: 2rem 0 4rem;
+}
+
+.heroGrid {
+  display: grid;
+  gap: 2.25rem;
+  align-items: center;
+  grid-template-columns: 1fr;
+  margin-bottom: 3rem;
+}
+
+@media (min-width: 880px) {
+  .heroGrid {
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 3rem;
+  }
+}
+
+.coverBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2.25rem 1.25rem;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-cream-light);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.productCoverImage {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+}
+
+.bundleTag {
+  padding: 0.28rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-peach);
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.infoCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.levelBadge {
+  padding: 0.25rem 0.72rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.typeBadge {
+  padding: 0.25rem 0.72rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-peach-soft);
+  color: var(--color-peach-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.title {
+  margin: 0;
+}
+
+.subtitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  color: var(--color-blue-deep);
+}
+
+.priceBox {
+  padding: 0.95rem 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.formatNote {
+  margin: 0.45rem 0 0;
+  font-size: 0.88rem;
+  color: var(--color-ink-muted);
+}
+
+.description {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.02rem;
+}
+
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.deliveryCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-light-blue-soft);
+  border: 1px solid rgba(97, 157, 198, 0.35);
+  color: var(--color-ink);
+  font-size: 0.9rem;
+}
+
+.deliveryCard svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-blue-deep);
+}
+
+.deliveryCard p {
+  margin: 0;
+}
+
+.detailsGrid {
+  display: grid;
+  gap: 1.35rem;
+  grid-template-columns: 1fr;
+  margin-bottom: 3rem;
+}
+
+@media (min-width: 780px) {
+  .detailsGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.detailCard {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.detailCard h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.95rem;
+}
+
+.checkList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.checkList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.95rem;
+}
+
+.checkIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--color-success);
+}
+
+.bulletList,
+.howList {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  font-size: 0.95rem;
+  color: var(--color-ink-muted);
+}
+
+.howList li strong {
+  color: var(--color-ink);
+}
+
+.sampleBanner {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  grid-template-columns: 1fr;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 3rem;
+}
+
+@media (min-width: 720px) {
+  .sampleBanner {
+    grid-template-columns: 180px 1fr;
+  }
+}
+
+.sampleThumb {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  max-width: 200px;
+}
+
+.sampleThumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sampleBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.faqSection {
+  margin-bottom: 3.5rem;
+}
+
+.centeredHeading {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.relatedHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.35rem;
+}
+
+.relatedHeader h2 {
+  margin: 0;
+}
+
+.relatedGrid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .relatedGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

@@ -1,0 +1,72 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.item {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.open {
+  border-color: var(--color-blue);
+  box-shadow: var(--shadow-sm);
+}
+
+.questionHeading {
+  margin: 0;
+  font-size: 1.04rem;
+}
+
+.trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--color-ink);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.trigger:hover {
+  color: var(--color-blue-deep);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--color-blue-deep);
+  transition: transform var(--transition-fast);
+}
+
+.rotated {
+  transform: rotate(180deg);
+}
+
+.panel {
+  padding: 0 1.25rem 1.15rem;
+}
+
+.answer {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.96rem;
+}
+
+.linkLine {
+  margin: 0.6rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}

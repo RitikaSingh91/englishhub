@@ -1,69 +1,120 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import type { Metadata } from 'next';
+import { connection } from 'next/server';
+import Link from 'next/link';
+import { BlogGrid } from '@/components/blog/BlogGrid';
+import { SectionHeading } from '@/components/common/SectionHeading';
+import { CreatorSection } from '@/components/home/CreatorSection';
+import { CTASection } from '@/components/home/CTASection';
+import { FAQAccordion } from '@/components/home/FAQAccordion';
+import { FeatureGrid } from '@/components/home/FeatureGrid';
+import { HeroSection } from '@/components/home/HeroSection';
+import { HowItWorksSection } from '@/components/home/HowItWorksSection';
+import { ProductPreview } from '@/components/home/ProductPreview';
+import { ProductGrid } from '@/components/products/ProductGrid';
+import { getAllBlogPosts } from '@/data/blog';
+import { HOMEPAGE_FAQS } from '@/data/faq';
+import { getPublishedProducts } from '@/lib/products/catalog';
+import { SITE_CONFIG } from '@/data/site';
+import {
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+} from '@/lib/seo/structured-data';
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: `${SITE_CONFIG.brandName} — Practical English Practice PDF Workbooks`,
+  description:
+    'Improve your vocabulary, grammar, speaking, and writing through daily practice with structured English-learning PDF workbooks by Ritika Singh.',
+  alternates: {
+    canonical: '/',
+  },
+};
+
+export const instant = false;
+
+export default async function HomePage() {
+  await connection();
+  const products = await getPublishedProducts();
+  const latestPosts = getAllBlogPosts().slice(0, 3);
+  const organizationJsonLd = buildOrganizationJsonLd();
+  const webSiteJsonLd = buildWebSiteJsonLd();
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(webSiteJsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
+
+      <HeroSection />
+
+      <FeatureGrid />
+
+      <section
+        className="section"
+        id="workbooks"
+        aria-labelledby="featured-workbooks-heading"
+      >
+        <div className="container">
+          <SectionHeading
+            headingId="featured-workbooks-heading"
+            eyebrow="Digital PDF Store"
+            title="Choose Your English Workbook"
+            subtitle="Clear pricing in INR with instant electronic PDF delivery. Choose an individual level or get both workbooks together in the bundle."
+          />
+          <ProductGrid products={products} />
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      <HowItWorksSection />
+
+      <ProductPreview />
+
+      <CreatorSection />
+
+      <section
+        className="section section-surface"
+        id="blog-resources"
+        aria-labelledby="blog-heading"
+      >
+        <div className="container">
+          <SectionHeading
+            headingId="blog-heading"
+            eyebrow="Free Learning Guides"
+            title="Practical English Tips & Study Guides"
+            subtitle="Actionable articles to help you build better vocabulary, grammar accuracy, speaking confidence, and writing habits."
+          />
+
+          <BlogGrid posts={latestPosts} />
+
+          <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+            <Link href="/blog" className="btn btn-outline">
+              Read All Articles
+            </Link>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="section" id="faq" aria-labelledby="faq-heading">
+        <div className="container">
+          <SectionHeading
+            headingId="faq-heading"
+            eyebrow="Common Questions"
+            title="Frequently Asked Questions"
+            subtitle="Everything you need to know about the PDF workbooks, payment options, instant delivery, and order recovery."
+          />
+          <FAQAccordion items={HOMEPAGE_FAQS} defaultOpenId="included" />
+        </div>
+      </section>
+
+      <CTASection />
+    </>
   );
 }

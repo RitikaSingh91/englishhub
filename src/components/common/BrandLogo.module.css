@@ -1,0 +1,41 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.logoImage {
+  height: 48px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  border-radius: 6px;
+}
+
+.compact .logoImage {
+  height: 40px;
+}
+
+.domainText {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.08rem;
+  color: var(--color-blue-deep);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.compact .domainText {
+  font-size: 0.98rem;
+}
+
+@media (max-width: 440px) {
+  .logoImage {
+    height: 40px;
+  }
+
+  .domainText {
+    font-size: 0.96rem;
+  }
+}

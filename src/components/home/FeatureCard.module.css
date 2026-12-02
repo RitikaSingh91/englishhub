@@ -1,0 +1,47 @@
+.card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.iconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+
+.blue {
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+}
+
+.peach {
+  background-color: var(--color-peach-soft);
+  color: var(--color-peach-deep);
+}
+
+.title {
+  margin: 0 0 0.45rem;
+  font-size: 1.12rem;
+}
+
+.description {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.95rem;
+}

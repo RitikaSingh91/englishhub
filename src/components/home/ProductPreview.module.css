@@ -1,0 +1,128 @@
+.layout {
+  display: grid;
+  gap: 1.75rem;
+  align-items: start;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 960px) {
+  .layout {
+    grid-template-columns: 1.3fr 0.9fr;
+  }
+}
+
+.pagesGrid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 600px) {
+  .pagesGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.sampleCard {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.thumbButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--color-cream-light);
+  cursor: zoom-in;
+}
+
+.thumbImg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cardMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tag {
+  align-self: flex-start;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-light-blue-soft);
+  color: var(--color-blue-deep);
+}
+
+.tagPeach {
+  background-color: var(--color-peach-soft);
+  color: var(--color-peach-deep);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1.04rem;
+}
+
+.cardLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.cardLinks :global(.btn) {
+  flex: 1;
+  min-height: 38px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.84rem;
+}
+
+.summaryBox {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.65rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.summaryBox h3 {
+  margin-top: 0;
+  margin-bottom: 0.85rem;
+}
+
+.checkList {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  color: var(--color-ink);
+  font-size: 0.95rem;
+}
+
+.checkList li {
+  margin-bottom: 0.55rem;
+}
+
+.note {
+  font-size: 0.88rem;
+  color: var(--color-ink-muted);
+  margin-bottom: 1.25rem;
+}
+
+.summaryActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
