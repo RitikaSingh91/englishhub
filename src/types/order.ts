@@ -39,7 +39,7 @@ export interface DownloadLinkItem {
   label: string;
   url: string;
   expiresInSeconds: number;
-  storageMissing?: boolean;
+  unavailableReason?: 'file_missing' | 'limit_reached';
 }
 
 export interface OrderLinksResponse {

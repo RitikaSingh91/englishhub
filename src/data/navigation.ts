@@ -1,7 +1,13 @@
+import { getWorkbookConfigById } from '@/data/products';
+
 export interface NavLink {
   label: string;
   href: string;
 }
+
+const BASIC_BOOK = getWorkbookConfigById('basic');
+const ADVANCED_BOOK = getWorkbookConfigById('adv');
+const BUNDLE_BOOK = getWorkbookConfigById('bundle');
 
 export const PRIMARY_NAV_LINKS: NavLink[] = [
   { label: 'Home', href: '/' },
@@ -18,15 +24,15 @@ export const FOOTER_WORKBOOK_LINKS: NavLink[] = [
     href: '/workbooks',
   },
   {
-    label: 'Basic to Intermediate (₹99)',
+    label: `${BASIC_BOOK?.title ?? 'Basic Workbook'} (₹${BASIC_BOOK?.price ?? 0})`,
     href: '/workbooks/basic-to-intermediate-english-workbook',
   },
   {
-    label: 'Intermediate to Advanced (₹101)',
+    label: `${ADVANCED_BOOK?.title ?? 'Advanced Workbook'} (₹${ADVANCED_BOOK?.price ?? 0})`,
     href: '/workbooks/intermediate-to-advanced-english-workbook',
   },
   {
-    label: 'Complete Workbook Bundle (₹149)',
+    label: `${BUNDLE_BOOK?.title ?? 'Workbook Bundle'} (₹${BUNDLE_BOOK?.price ?? 0})`,
     href: '/workbooks/complete-english-workbook-bundle',
   },
   {

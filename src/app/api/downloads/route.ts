@@ -2,11 +2,15 @@ import { NextResponse } from 'next/server';
 import { DownloadStatus, OrderStatus, PaymentStatus } from '@prisma/client';
 import { getPrisma } from '@/lib/db/prisma';
 import { hashToken } from '@/lib/orders/tokens';
-import { downloadPrivatePdf, PrivatePdfNotFoundError } from '@/lib/storage/private-pdfs';
+import { getWorkbookConfigBySlug } from '@/data/products';
+import {
+  downloadConfiguredWorkbookPdf,
+  WorkbookPdfNotFoundError,
+} from '@/lib/storage/workbook-pdfs';
 
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
   try {
-    const { searchParams } = new URL(request.url);
     const token = searchParams.get('token')?.trim() ?? '';
 
     if (!token) {
@@ -20,12 +24,24 @@ export async function GET(request: Request) {
     let emailGrant = false;
     let record = await prisma.digitalDownload.findUnique({
       where: { downloadTokenHash: hashToken(token) },
-      include: { order: true },
+      include: {
+        order: {
+          include: { orderItems: { include: { product: true } } },
+        },
+      },
     });
     if (!record) {
       const grant = await prisma.downloadLinkToken.findUnique({
         where: { tokenHash: hashToken(token) },
-        include: { digitalDownload: { include: { order: true } } },
+        include: {
+          digitalDownload: {
+            include: {
+              order: {
+                include: { orderItems: { include: { product: true } } },
+              },
+            },
+          },
+        },
       });
       if (grant && grant.expiresAt.getTime() >= Date.now()) {
         record = grant.digitalDownload;
@@ -48,6 +64,26 @@ export async function GET(request: Request) {
     ) {
       return NextResponse.json(
         { error: 'Order payment is not confirmed.' },
+        { status: 403 }
+      );
+    }
+
+    const purchasedFiles = record.order.orderItems.flatMap((item) => {
+      const config = getWorkbookConfigBySlug(item.product.slug);
+      if (!config) return [];
+      return config.files.map((file) => ({
+        productId: item.productId,
+        filePath: file.filePath,
+      }));
+    });
+    const purchasedFile = purchasedFiles.find(
+      (file) =>
+        file.productId === record.productId &&
+        file.filePath === record.downloadUrlKey
+    );
+    if (!purchasedFile) {
+      return NextResponse.json(
+        { error: 'This workbook is not included in the verified order.' },
         { status: 403 }
       );
     }
@@ -83,13 +119,12 @@ export async function GET(request: Request) {
 
     let fileBytes: Buffer;
     try {
-      fileBytes = await downloadPrivatePdf(record.downloadUrlKey);
+      fileBytes = await downloadConfiguredWorkbookPdf(purchasedFile.filePath);
     } catch (error) {
-      if (!(error instanceof PrivatePdfNotFoundError)) throw error;
+      if (!(error instanceof WorkbookPdfNotFoundError)) throw error;
       return NextResponse.json(
         {
-          error:
-            'Paid workbook file has not been uploaded to private storage yet.',
+          error: 'The purchased workbook PDF is not available on the server.',
         },
         { status: 404 }
       );

@@ -1,4 +1,5 @@
 import { PaymentStatus } from '@prisma/client';
+import { getWorkbookConfigBySlug, getWorkbookTitleForFile } from '@/data/products';
 import { SITE_CONFIG, getSiteUrl } from '@/data/site';
 import { getPrisma } from '@/lib/db/prisma';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
@@ -24,7 +25,14 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
     include: {
       order: {
         include: {
-          orderItems: { select: { productName: true, quantity: true } },
+          orderItems: {
+            select: {
+              productName: true,
+              quantity: true,
+              productId: true,
+              product: { select: { slug: true } },
+            },
+          },
           digitalDownloads: { include: { product: { select: { productName: true } } } },
         },
       },
@@ -49,7 +57,15 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
   if (claim.count === 0) return;
 
   const expiresAt = new Date(now.getTime() + SITE_CONFIG.signedUrlExpirySeconds * 1000);
-  const grants = payment.order.digitalDownloads.map((download) => {
+  const allowedDownloads = payment.order.digitalDownloads.filter((download) =>
+    payment.order.orderItems.some((item) =>
+      item.productId === download.productId &&
+      getWorkbookConfigBySlug(item.product.slug)?.files.some(
+        (file) => file.filePath === download.downloadUrlKey
+      )
+    )
+  );
+  const grants = allowedDownloads.map((download) => {
     const token = generateOpaqueToken();
     return {
       download,
@@ -75,7 +91,7 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
       .map((item) => `<li>${escapeHtml(item.productName)}${item.quantity > 1 ? ` &times; ${item.quantity}` : ''}</li>`)
       .join('');
     const downloadLinks = grants.map(({ download, token }) =>
-      `<li><a href="${getSiteUrl()}/api/downloads?token=${encodeURIComponent(token)}">${escapeHtml(download.product.productName)} — download PDF</a></li>`
+      `<li><a href="${getSiteUrl()}/api/downloads?token=${encodeURIComponent(token)}">Download ${escapeHtml(getWorkbookTitleForFile(download.downloadUrlKey))}</a></li>`
     ).join('');
     const customerName = escapeHtml(payment.order.customerName || 'Learner');
     const response = await fetch('https://api.resend.com/emails', {

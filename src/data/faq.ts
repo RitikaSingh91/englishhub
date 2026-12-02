@@ -3,12 +3,16 @@ import {
   COMBINED_INDIVIDUAL_PRICE_INR,
   formatInr,
   getProductById,
+  getWorkbookConfigById,
 } from './products';
 import { SITE_CONFIG } from './site';
 
 const basic = getProductById('basic');
 const adv = getProductById('adv');
 const bundle = getProductById('bundle');
+const basicPrice = getWorkbookConfigById('basic')?.price ?? 0;
+const advancedPrice = getWorkbookConfigById('adv')?.price ?? 0;
+const bundlePrice = getWorkbookConfigById('bundle')?.price ?? 0;
 
 export const HOMEPAGE_FAQS: FAQItem[] = [
   {
@@ -33,7 +37,7 @@ export const HOMEPAGE_FAQS: FAQItem[] = [
     id: 'how-to-download',
     question: 'How do I download my PDF?',
     answer:
-      'Once your payment is verified on our server, you are redirected straight to your Order Confirmation page with secure PDF download links. Download links expire after 10 minutes for security—reloading your order page or using Order Recovery generates a fresh link.',
+      'Once your payment is verified on our server, you are redirected to your Order Confirmation page with expiring PDF download links. Reloading your order page or using Order Recovery generates fresh links. Note: PDFs hosted in the public folder are also accessible directly to anyone who knows their URL.',
   },
   {
     id: 'payment-methods',
@@ -44,7 +48,7 @@ export const HOMEPAGE_FAQS: FAQItem[] = [
   {
     id: 'buy-both',
     question: 'Can I purchase both workbooks together?',
-    answer: `Yes! The Complete English Workbook Bundle includes both PDF workbooks together for ${formatInr(bundle?.priceInr ?? 149)} instead of ${formatInr(COMBINED_INDIVIDUAL_PRICE_INR)} when purchased separately (${formatInr(basic?.priceInr ?? 99)} + ${formatInr(adv?.priceInr ?? 101)}).`,
+    answer: `Yes! The Complete English Workbook Bundle includes both PDF workbooks together for ${formatInr(bundle?.priceInr ?? bundlePrice)} instead of ${formatInr(COMBINED_INDIVIDUAL_PRICE_INR)} when purchased separately (${formatInr(basic?.priceInr ?? basicPrice)} + ${formatInr(adv?.priceInr ?? advancedPrice)}).`,
   },
   {
     id: 'download-problem',

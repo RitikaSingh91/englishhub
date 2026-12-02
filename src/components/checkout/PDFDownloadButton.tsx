@@ -30,7 +30,7 @@ export function PDFDownloadButton({
       style={{ width: '100%' }}
     >
       <DownloadIcon size={18} />
-      <span>Download: {label}</span>
+      <span>Download {label}</span>
     </a>
   );
 }

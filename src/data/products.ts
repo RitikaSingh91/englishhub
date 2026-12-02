@@ -1,8 +1,52 @@
 import type { Product, ProductSlug } from '@/types/product';
+import workbookConfig from '../../products.json';
 
-const BASIC_PRICE_INR = 99;
-const ADVANCED_PRICE_INR = 101;
-const BUNDLE_PRICE_INR = 149;
+export type WorkbookFileConfig = {
+  downloadTitle?: string;
+  fileName: string;
+  filePath: string;
+};
+
+export type WorkbookProductConfig = {
+  id: string;
+  slug: string;
+  title: string;
+  price: number;
+  currency: string;
+  files: WorkbookFileConfig[];
+  active: boolean;
+};
+
+export const WORKBOOK_PRODUCTS: WorkbookProductConfig[] = workbookConfig.products;
+
+export function getWorkbookConfigBySlug(slug: string): WorkbookProductConfig | undefined {
+  return WORKBOOK_PRODUCTS.find((product) => product.slug === slug);
+}
+
+export function getWorkbookConfigById(id: string): WorkbookProductConfig | undefined {
+  return WORKBOOK_PRODUCTS.find((product) => product.id === id);
+}
+
+export function getWorkbookTitleForFile(filePath: string): string {
+  for (const product of WORKBOOK_PRODUCTS) {
+    const file = product.files.find((candidate) => candidate.filePath === filePath);
+    if (file) return file.downloadTitle ?? product.title;
+  }
+  return filePath;
+}
+
+function requireWorkbook(id: string): WorkbookProductConfig {
+  const product = getWorkbookConfigById(id);
+  if (!product) throw new Error(`Missing workbook configuration for ${id}.`);
+  return product;
+}
+
+const BASIC_BOOK = requireWorkbook('basic');
+const ADVANCED_BOOK = requireWorkbook('adv');
+const BUNDLE_BOOK = requireWorkbook('bundle');
+const BASIC_PRICE_INR = BASIC_BOOK.price;
+const ADVANCED_PRICE_INR = ADVANCED_BOOK.price;
+const BUNDLE_PRICE_INR = BUNDLE_BOOK.price;
 
 export const COMBINED_INDIVIDUAL_PRICE_INR = BASIC_PRICE_INR + ADVANCED_PRICE_INR;
 export const BUNDLE_SAVINGS_INR = Math.max(
@@ -12,13 +56,13 @@ export const BUNDLE_SAVINGS_INR = Math.max(
 
 export const PRODUCTS: Product[] = [
   {
-    id: 'basic',
-    slug: 'basic-to-intermediate-english-workbook',
-    title: 'Basic to Intermediate English Workbook',
+    id: BASIC_BOOK.id,
+    slug: BASIC_BOOK.slug,
+    title: BASIC_BOOK.title,
     coverTitle: '60 Days to Better English',
     coverSubtitle:
       'A Daily Practice E-Book for Vocabulary, Grammar, Speaking and Writing',
-    shortTitle: 'Basic Workbook',
+    shortTitle: BASIC_BOOK.title,
     shortDescription:
       'A practical English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
     longDescription:
@@ -30,13 +74,11 @@ export const PRODUCTS: Product[] = [
     formatNote: 'Instant digital PDF download · 60-day guided routine · Answer Key included',
     featured: true,
     isBundle: false,
-    includedSlugs: ['basic-to-intermediate-english-workbook'],
-    storageObjectKeys: [
-      {
-        key: '60-days-to-better-english.pdf',
-        label: '60 Days to Better English (Basic to Intermediate PDF)',
-      },
-    ],
+    includedSlugs: [BASIC_BOOK.slug],
+    storageObjectKeys: BASIC_BOOK.files.map((file) => ({
+      key: file.filePath,
+      label: BASIC_BOOK.title,
+    })),
     samplePdfPath: '/samples/Sample_Basic_English_Workbook.pdf',
     samplePreviewImage: '/samples/sample-basic.jpg',
     samplePreviewAlt:
@@ -99,13 +141,13 @@ export const PRODUCTS: Product[] = [
     ],
   },
   {
-    id: 'adv',
-    slug: 'intermediate-to-advanced-english-workbook',
-    title: 'Intermediate to Advanced English Workbook',
+    id: ADVANCED_BOOK.id,
+    slug: ADVANCED_BOOK.slug,
+    title: ADVANCED_BOOK.title,
     coverTitle: '60 Days to Advanced English Communication',
     coverSubtitle:
       'From Intermediate to Confident, Professional, and Fluent Expression',
-    shortTitle: 'Advanced Workbook',
+    shortTitle: ADVANCED_BOOK.title,
     shortDescription:
       'A structured workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
     longDescription:
@@ -117,13 +159,11 @@ export const PRODUCTS: Product[] = [
     formatNote: 'Instant digital PDF download · 60-day communication routine · Answer Key included',
     featured: true,
     isBundle: false,
-    includedSlugs: ['intermediate-to-advanced-english-workbook'],
-    storageObjectKeys: [
-      {
-        key: '60-days-to-advanced-english-communication.pdf',
-        label: '60 Days to Advanced English Communication (PDF)',
-      },
-    ],
+    includedSlugs: [ADVANCED_BOOK.slug],
+    storageObjectKeys: ADVANCED_BOOK.files.map((file) => ({
+      key: file.filePath,
+      label: ADVANCED_BOOK.title,
+    })),
     samplePdfPath: '/samples/Sample_Advanced_English_Workbook.pdf',
     samplePreviewImage: '/samples/sample-advanced.jpg',
     samplePreviewAlt:
@@ -186,13 +226,13 @@ export const PRODUCTS: Product[] = [
     ],
   },
   {
-    id: 'bundle',
-    slug: 'complete-english-workbook-bundle',
-    title: 'Complete English Workbook Bundle',
+    id: BUNDLE_BOOK.id,
+    slug: BUNDLE_BOOK.slug,
+    title: BUNDLE_BOOK.title,
     coverTitle: 'Complete 120-Day English Bundle',
     coverSubtitle:
       'Basic to Intermediate + Intermediate to Advanced PDF Workbooks',
-    shortTitle: 'Complete Bundle',
+    shortTitle: BUNDLE_BOOK.title,
     shortDescription:
       'Get both workbooks together and follow a more complete English-learning journey.',
     longDescription:
@@ -207,20 +247,11 @@ export const PRODUCTS: Product[] = [
       'Instant download of both Digital PDF workbooks · 120 total days of structured practice',
     featured: true,
     isBundle: true,
-    includedSlugs: [
-      'basic-to-intermediate-english-workbook',
-      'intermediate-to-advanced-english-workbook',
-    ],
-    storageObjectKeys: [
-      {
-        key: '60-days-to-better-english.pdf',
-        label: '60 Days to Better English (Basic to Intermediate PDF)',
-      },
-      {
-        key: '60-days-to-advanced-english-communication.pdf',
-        label: '60 Days to Advanced English Communication (PDF)',
-      },
-    ],
+    includedSlugs: [BASIC_BOOK.slug, ADVANCED_BOOK.slug],
+    storageObjectKeys: BUNDLE_BOOK.files.map((file) => ({
+      key: file.filePath,
+      label: getWorkbookTitleForFile(file.filePath),
+    })),
     samplePdfPath: '/samples/Sample_Basic_English_Workbook.pdf',
     samplePreviewImage: '/samples/sample-basic.jpg',
     samplePreviewAlt:
@@ -281,19 +312,21 @@ export const PRODUCTS: Product[] = [
 ];
 
 export function getAllProducts(): Product[] {
-  return PRODUCTS;
+  return PRODUCTS.filter((product) => getWorkbookConfigBySlug(product.slug)?.active);
 }
 
 export function getProductBySlug(slug: string): Product | undefined {
-  return PRODUCTS.find((product) => product.slug === slug);
+  const config = getWorkbookConfigBySlug(slug);
+  return config?.active ? PRODUCTS.find((product) => product.slug === slug) : undefined;
 }
 
 export function getProductById(id: string): Product | undefined {
-  return PRODUCTS.find((product) => product.id === id);
+  const config = getWorkbookConfigById(id);
+  return config?.active ? PRODUCTS.find((product) => product.id === id) : undefined;
 }
 
 export function getRelatedProducts(slug: ProductSlug): Product[] {
-  return PRODUCTS.filter((product) => product.slug !== slug);
+  return getAllProducts().filter((product) => product.slug !== slug);
 }
 
 export function formatInr(amount: number): string {

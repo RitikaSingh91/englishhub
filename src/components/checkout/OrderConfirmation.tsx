@@ -237,7 +237,9 @@ export function OrderConfirmation() {
         <CheckCircleIcon size={28} className={styles.successIcon} />
         <div>
           <p className={styles.eyebrow}>Payment Verified</p>
-          <h1 className={styles.title}>Thank you for your purchase!</h1>
+          <h1 className={styles.title}>
+            Payment Successful! Your English Workbook is Ready to Download.
+          </h1>
         </div>
       </div>
 
@@ -273,19 +275,24 @@ export function OrderConfirmation() {
       ) : null}
 
       <div className={styles.sectionBlock}>
-        <h2>Your Secure PDF Downloads</h2>
+        <h2>Your PDF Downloads</h2>
         <div className={styles.downloadStack}>
           {data.links.map((link) =>
-            link.storageMissing || !link.url ? (
+            link.unavailableReason || !link.url ? (
               <div key={link.label} className={styles.missingNotice}>
                 <strong>{link.label}</strong>
                 <p>
-                  Your order is confirmed, but this PDF file has not yet been
-                  uploaded to private storage. Please contact{' '}
-                  <a href={`mailto:${SITE_CONFIG.supportEmail}`}>
-                    {SITE_CONFIG.supportEmail}
-                  </a>{' '}
-                  with order reference <code>{data.orderId}</code>.
+                  {link.unavailableReason === 'limit_reached' ? (
+                    'The download limit for this workbook has been reached.'
+                  ) : (
+                    <>
+                      The purchased PDF is currently unavailable. Please contact{' '}
+                      <a href={`mailto:${SITE_CONFIG.supportEmail}`}>
+                        {SITE_CONFIG.supportEmail}
+                      </a>{' '}
+                      with order reference <code>{data.orderId}</code>.
+                    </>
+                  )}
                 </p>
               </div>
             ) : (
@@ -302,7 +309,7 @@ export function OrderConfirmation() {
 
       <div className={styles.expiryNote}>
         <p>
-          For security, download links expire after 10 minutes. If a link
+          Download links expire after 10 minutes. If a link
           expires, click Refresh Links below or visit{' '}
           <Link href="/order-recovery">Order Recovery</Link> with your Order ID
           and purchase email.

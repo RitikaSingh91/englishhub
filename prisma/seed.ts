@@ -11,6 +11,7 @@ import {
   ProductType,
   SkillLevel,
 } from '@prisma/client';
+import workbookConfig from '../products.json';
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 
@@ -21,93 +22,104 @@ if (!connectionString) {
 const adapter = new PrismaNeon({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
+function getWorkbook(id: string) {
+  const product = workbookConfig.products.find((item) => item.id === id);
+  if (!product || !product.files.length) {
+    throw new Error(`Missing workbook configuration for ${id}.`);
+  }
+  return product;
+}
+
 async function main() {
   console.log('Seeding Neon PostgreSQL database for EnglishHub...');
 
   // 1. Seed core workbook products
+  const basicConfig = getWorkbook('basic');
+  const advancedConfig = getWorkbook('adv');
+  const bundleConfig = getWorkbook('bundle');
   const basicWorkbook = await prisma.product.upsert({
-    where: { slug: 'basic-to-intermediate-english-workbook' },
+    where: { slug: basicConfig.slug },
     update: {
-      productName: 'Basic to Intermediate English Workbook',
+      productName: basicConfig.title,
       description:
         'A practical 60-day English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
       productType: ProductType.WORKBOOK_PDF,
       skillLevel: SkillLevel.BASIC_TO_INTERMEDIATE,
-      price: '99.00',
-      currency: 'INR',
+      price: basicConfig.price.toFixed(2),
+      currency: basicConfig.currency,
       productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: '60-days-to-better-english.pdf',
+      pdfFileKey: basicConfig.files[0].filePath,
       isActive: true,
     },
     create: {
-      productName: 'Basic to Intermediate English Workbook',
-      slug: 'basic-to-intermediate-english-workbook',
+      productName: basicConfig.title,
+      slug: basicConfig.slug,
       description:
         'A practical 60-day English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
       productType: ProductType.WORKBOOK_PDF,
       skillLevel: SkillLevel.BASIC_TO_INTERMEDIATE,
-      price: '99.00',
-      currency: 'INR',
+      price: basicConfig.price.toFixed(2),
+      currency: basicConfig.currency,
       productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: '60-days-to-better-english.pdf',
+      pdfFileKey: basicConfig.files[0].filePath,
       isActive: true,
     },
   });
 
   const advancedWorkbook = await prisma.product.upsert({
-    where: { slug: 'intermediate-to-advanced-english-workbook' },
+    where: { slug: advancedConfig.slug },
     update: {
-      productName: 'Intermediate to Advanced English Workbook',
+      productName: advancedConfig.title,
       description:
         'A structured 60-day workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
       productType: ProductType.WORKBOOK_PDF,
       skillLevel: SkillLevel.INTERMEDIATE_TO_ADVANCED,
-      price: '101.00',
-      currency: 'INR',
+      price: advancedConfig.price.toFixed(2),
+      currency: advancedConfig.currency,
       productImage: '/samples/sample-advanced.jpg',
-      pdfFileKey: '60-days-to-advanced-english-communication.pdf',
+      pdfFileKey: advancedConfig.files[0].filePath,
       isActive: true,
     },
     create: {
-      productName: 'Intermediate to Advanced English Workbook',
-      slug: 'intermediate-to-advanced-english-workbook',
+      productName: advancedConfig.title,
+      slug: advancedConfig.slug,
       description:
         'A structured 60-day workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
       productType: ProductType.WORKBOOK_PDF,
       skillLevel: SkillLevel.INTERMEDIATE_TO_ADVANCED,
-      price: '101.00',
-      currency: 'INR',
+      price: advancedConfig.price.toFixed(2),
+      currency: advancedConfig.currency,
       productImage: '/samples/sample-advanced.jpg',
-      pdfFileKey: '60-days-to-advanced-english-communication.pdf',
+      pdfFileKey: advancedConfig.files[0].filePath,
       isActive: true,
     },
   });
 
   const bundleWorkbook = await prisma.product.upsert({
-    where: { slug: 'complete-english-workbook-bundle' },
+    where: { slug: bundleConfig.slug },
     update: {
-      productName: 'Complete English Workbook Bundle',
+      productName: bundleConfig.title,
       description:
         'Get both 60-day English PDF workbooks together and follow a complete beginner-to-advanced learning journey.',
       productType: ProductType.BUNDLE_PDF,
       skillLevel: SkillLevel.ALL_LEVELS,
-      price: '149.00',
-      currency: 'INR',
+      price: bundleConfig.price.toFixed(2),
+      currency: bundleConfig.currency,
       productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: 'bundle:basic+advanced',
+      pdfFileKey: bundleConfig.files[0].filePath,
       isActive: true,
     },
     create: {
-      productName: 'Complete English Workbook Bundle',
-      slug: 'complete-english-workbook-bundle',
+      productName: bundleConfig.title,
+      slug: bundleConfig.slug,
       description:
         'Get both 60-day English PDF workbooks together and follow a complete beginner-to-advanced learning journey.',
       productType: ProductType.BUNDLE_PDF,
       skillLevel: SkillLevel.ALL_LEVELS,
-      price: '149.00',
-      currency: 'INR',
+      price: bundleConfig.price.toFixed(2),
+      currency: bundleConfig.currency,
       productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: 'bundle:basic+advanced',
+      pdfFileKey: bundleConfig.files[0].filePath,
       isActive: true,
     },
   });

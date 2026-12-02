@@ -4,10 +4,10 @@ import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getPublishedProductsForCheckout } from '@/lib/products/catalog';
 import { generateOrderNumber } from '@/lib/orders/fulfillment';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
+import { getWorkbookConfigBySlug } from '@/data/products';
 import {
   getRazorpayClient,
   getRazorpayPublicKeyId,
-  isRazorpayTestMode,
 } from '@/lib/razorpay/server';
 import {
   validateAndResolveCheckoutItems,
@@ -94,6 +94,16 @@ export async function POST(request: Request) {
 
     const resolvedItems = itemsCheck.resolved;
     const customer = customerCheck.data;
+    const currencies = resolvedItems.map(
+      (item) => getWorkbookConfigBySlug(item.product.slug)?.currency
+    );
+    if (currencies.some((currency) => currency !== 'INR')) {
+      return NextResponse.json(
+        { error: 'Checkout currently supports configured INR products only.' },
+        { status: 400 }
+      );
+    }
+    const currency = currencies[0] ?? 'INR';
 
     // Authoritative server-side pricing in INR (no shipping fee for digital PDFs).
     const subtotalInr = resolvedItems.reduce(
@@ -123,7 +133,7 @@ export async function POST(request: Request) {
 
     const rzpOrder = await razorpay.orders.create({
       amount: amountPaise,
-      currency: 'INR',
+      currency,
       receipt: orderNumber,
       notes: {
         brand: 'EnglishHub',
@@ -139,9 +149,15 @@ export async function POST(request: Request) {
     const prisma = getPrisma();
 
     await prisma.$transaction(async (tx) => {
-      const dbProducts = new Map<string, string>();
-      for (const item of resolvedItems) {
-        dbProducts.set(item.product.slug, item.product.id);
+      const databaseProducts = await tx.product.findMany({
+        where: { slug: { in: resolvedItems.map((item) => item.product.slug) } },
+        select: { id: true, slug: true },
+      });
+      const dbProducts = new Map(
+        databaseProducts.map((product) => [product.slug, product.id])
+      );
+      if (resolvedItems.some((item) => !dbProducts.has(item.product.slug))) {
+        throw new Error('Configured products are missing their database records.');
       }
 
       const order = await tx.order.create({
@@ -155,21 +171,29 @@ export async function POST(request: Request) {
           discountAmount: '0.00',
           taxAmount: '0.00',
           totalAmount: subtotalInr.toFixed(2),
-          currency: 'INR',
+          currency,
           orderStatus: OrderStatus.PENDING,
           paymentStatus: PaymentStatus.PENDING,
         },
       });
 
-      await tx.orderItem.createMany({
-        data: resolvedItems.map((item) => ({
+      const orderItems = resolvedItems.map((item) => {
+        const productId = dbProducts.get(item.product.slug);
+        if (!productId) {
+          throw new Error(`Missing database product for ${item.product.slug}.`);
+        }
+        return {
           orderId: order.id,
-          productId: dbProducts.get(item.product.slug)!,
+          productId,
           productName: item.product.title,
           quantity: item.quantity,
           unitPrice: item.product.priceInr.toFixed(2),
           totalPrice: (item.product.priceInr * item.quantity).toFixed(2),
-        })),
+        };
+      });
+
+      await tx.orderItem.createMany({
+        data: orderItems,
       });
 
       await tx.payment.create({
@@ -178,7 +202,7 @@ export async function POST(request: Request) {
           paymentGateway: PaymentGateway.RAZORPAY,
           gatewayOrderId: rzpOrder.id,
           amount: subtotalInr.toFixed(2),
-          currency: 'INR',
+          currency,
           paymentStatus: PaymentStatus.PENDING,
         },
       });
@@ -187,7 +211,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       orderId: rzpOrder.id,
       amount: amountPaise,
-      currency: 'INR',
+      currency,
       keyId,
       claimToken,
       description,
