@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
+import { LoadingState } from '@/components/common/LoadingState';
 
 type Order = {
   id: string;
@@ -24,8 +25,10 @@ export function OrdersTable({ initialSearch = '', initialStatus = '' }: { initia
   const [to, setTo] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const query = new URLSearchParams();
     if (search) query.set('search', search);
     if (paymentStatus) query.set('paymentStatus', paymentStatus);
@@ -38,27 +41,31 @@ export function OrdersTable({ initialSearch = '', initialStatus = '' }: { initia
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load orders.');
+    } finally {
+      setLoading(false);
     }
   }, [from, paymentStatus, search, to]);
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     const query = new URLSearchParams();
     if (initialSearch) query.set('search', initialSearch);
     if (initialStatus) query.set('paymentStatus', initialStatus);
-    fetch(`/api/admin/orders?${query}`)
+    fetch(`/api/admin/orders?${query}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load orders.');
         return response.json();
       })
       .then((data) => { if (active) setOrders(data.orders); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load orders.'); });
-    return () => { active = false; };
+      .catch((cause: unknown) => { if (active && !controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Unable to load orders.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
   }, [initialSearch, initialStatus]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    load();
+    void load();
   }
 
   return <>
@@ -71,9 +78,10 @@ export function OrdersTable({ initialSearch = '', initialStatus = '' }: { initia
         </select>
         <input aria-label="From date" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
         <input aria-label="To date" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-        <button className="admin-primary" type="submit">Filter</button>
+        <button className="admin-primary" type="submit" disabled={loading}>{loading ? 'Loading…' : 'Filter'}</button>
       </form>
       {error ? <p className="admin-error" role="alert">{error}</p> : null}
+      {loading ? <LoadingState label="Loading orders" variant="table" /> : <>
       <div className="admin-table-wrap">
         <table className="admin-table"><thead><tr><th>Order ID</th><th>Customer</th><th>Products</th><th>Amount</th><th>Payment</th><th>Razorpay transaction</th><th>Date</th><th>Details</th></tr></thead>
           <tbody>{orders.map((order) => <Fragment key={order.id}>
@@ -92,6 +100,7 @@ export function OrdersTable({ initialSearch = '', initialStatus = '' }: { initia
         </table>
         {orders.length === 0 && !error ? <p className="admin-empty">No orders match these filters.</p> : null}
       </div>
+      </>}
     </section>
   </>;
 }

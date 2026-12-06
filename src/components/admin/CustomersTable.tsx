@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useState } from 'react';
+import { LoadingState } from '@/components/common/LoadingState';
 
 type Customer = {
   id: string;
@@ -18,15 +19,23 @@ export function CustomersTable({ initialSearch = '' }: { initialSearch?: string 
   const [query, setQuery] = useState(initialSearch);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/admin/customers')
+    const controller = new AbortController();
+    fetch('/api/admin/customers', { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load customers.');
         return response.json();
       })
       .then((data) => setCustomers(data.users))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Unable to load customers.'));
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Unable to load customers.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   const visible = customers.filter((customer) =>
@@ -37,7 +46,7 @@ export function CustomersTable({ initialSearch = '' }: { initialSearch?: string 
     <section className="admin-panel">
       <div className="admin-toolbar"><input aria-label="Search customers" placeholder="Search name or phone" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
       {error ? <p className="admin-error" role="alert">{error}</p> : null}
-      <div className="admin-table-wrap">
+      {loading ? <LoadingState label="Loading customers" variant="table" /> : <div className="admin-table-wrap">
         <table className="admin-table"><thead><tr><th>Customer ID</th><th>Name / phone</th><th>Purchases</th><th>Total spending</th><th>Account</th><th>Joined</th><th>History</th></tr></thead>
           <tbody>{visible.map((customer) => {
             const spend = customer.orders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
@@ -61,7 +70,7 @@ export function CustomersTable({ initialSearch = '' }: { initialSearch?: string 
           })}</tbody>
         </table>
         {visible.length === 0 && !error ? <p className="admin-empty">No customers match your search.</p> : null}
-      </div>
+      </div>}
     </section>
   </>;
 }

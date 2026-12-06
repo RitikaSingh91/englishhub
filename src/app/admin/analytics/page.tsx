@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { LoadingState } from '@/components/common/LoadingState';
 
 type SalesRecord = {
   id: string;
@@ -31,10 +32,12 @@ export default function AnalyticsPage() {
   const [range, setRange] = useState('30d');
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/admin/overview?range=${range}`)
+    const controller = new AbortController();
+    fetch(`/api/admin/overview?range=${range}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load sales analytics.');
         return response.json();
@@ -46,9 +49,12 @@ export default function AnalyticsPage() {
         }
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Unable to load sales analytics.');
+        if (active && !controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Unable to load sales analytics.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [range]);
 
   const metrics = data?.metrics;
@@ -60,10 +66,11 @@ export default function AnalyticsPage() {
     <div className="admin-page-head">
       <div><p className="admin-eyebrow">Your store performance</p><h1>Sales Analytics</h1><p>Track completed sales and revenue from your PDFs.</p></div>
       <label className="admin-range-label">Date range
-        <select value={range} onChange={(event) => setRange(event.target.value)}>{periods.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
+        <select value={range} onChange={(event) => { setLoading(true); setError(''); setRange(event.target.value); }}>{periods.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
       </label>
     </div>
     {error ? <p className="admin-error" role="alert">{error}</p> : null}
+    {loading ? <LoadingState label="Loading sales analytics" variant="metrics" /> : null}
     {metrics ? <>
       <section className="admin-grid admin-overview-grid" aria-label="Sales summary">
         <article className="admin-card admin-metric-card"><span className="admin-metric-icon blue" aria-hidden="true">↗</span><div><small>Total Sales</small><strong>{metrics.ordersInRange}</strong></div></article>
@@ -100,6 +107,6 @@ export default function AnalyticsPage() {
         </div>
       </section>
       <p className="admin-note">Sales records show the latest 100 completed purchases in the selected date range.</p>
-    </> : !error ? <p className="admin-empty">Loading sales analytics…</p> : null}
+    </> : null}
   </>;
 }

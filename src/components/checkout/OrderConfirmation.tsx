@@ -10,6 +10,7 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircleIcon, RefreshIcon } from '@/components/common/Icons';
+import { LoadingState } from '@/components/common/LoadingState';
 import { formatInr } from '@/data/products';
 import { SITE_CONFIG } from '@/data/site';
 import { trackAnalyticsEvent } from '@/lib/analytics/ga4';
@@ -50,12 +51,14 @@ function getServerRecentOrdersSnapshot(): string {
 
 async function requestOrderLinks(
   orderId: string,
-  claimToken: string
+  claimToken: string,
+  signal: AbortSignal
 ): Promise<OrderLinksResponse> {
   const res = await fetch('/api/orders/links', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ orderId, claimToken }),
+    signal,
   });
 
   const json = (await res.json()) as OrderLinksResponse & { error?: string };
@@ -112,8 +115,10 @@ export function OrderConfirmation() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15_000);
 
-    requestOrderLinks(orderId, claimToken)
+    requestOrderLinks(orderId, claimToken, controller.signal)
       .then((json) => {
         if (cancelled) {
           return;
@@ -133,7 +138,9 @@ export function OrderConfirmation() {
           return;
         }
         setErrorMsg(
-          error instanceof Error
+          controller.signal.aborted
+            ? 'Order verification timed out. Please refresh your download links or try Order Recovery.'
+            : error instanceof Error
             ? error.message
             : 'Connection error while checking your order.'
         );
@@ -141,6 +148,8 @@ export function OrderConfirmation() {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
+      controller.abort();
     };
   }, [orderId, claimToken, refreshTick]);
 
@@ -176,14 +185,7 @@ export function OrderConfirmation() {
   }
 
   if (!data && !errorMsg) {
-    return (
-      <div className={styles.card}>
-        <h1>Verifying your order…</h1>
-        <p className={styles.muted}>
-          Please wait a moment while we confirm your payment on our server.
-        </p>
-      </div>
-    );
+    return <LoadingState label="Verifying your order and download links" variant="detail" />;
   }
 
   if (errorMsg || !data) {
@@ -284,6 +286,8 @@ export function OrderConfirmation() {
                 <p>
                   {link.unavailableReason === 'limit_reached' ? (
                     'The download limit for this workbook has been reached.'
+                  ) : link.unavailableReason === 'revoked' ? (
+                    'This download permission is no longer active. Please contact support if you need help.'
                   ) : (
                     <>
                       The purchased PDF is currently unavailable. Please contact{' '}

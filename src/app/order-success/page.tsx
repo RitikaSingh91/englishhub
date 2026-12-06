@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { OrderConfirmation } from '@/components/checkout/OrderConfirmation';
+import { LoadingState } from '@/components/common/LoadingState';
 
 export const metadata: Metadata = {
   title: 'Your Order & PDF Download',
@@ -16,19 +17,7 @@ export default function OrderSuccessPage() {
     <section className="section">
       <div className="container-narrow">
         <Suspense
-          fallback={
-            <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #dfd8c3',
-                borderRadius: '20px',
-                padding: '2rem',
-              }}
-            >
-              <h1>Verifying your order…</h1>
-              <p>Please wait a moment while we load your download links.</p>
-            </div>
-          }
+          fallback={<LoadingState label="Verifying your order and download links" variant="detail" />}
         >
           <OrderConfirmation />
         </Suspense>

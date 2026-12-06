@@ -52,7 +52,7 @@ export default function FreeResourcesPage() {
             <article className={styles.sampleCard}>
               <div className={styles.imageWrap}>
                 <Image
-                  src="/samples/sample-basic.jpg"
+                  src="/pdf/samples/sample-basic.jpg"
                   alt="Day 1 sample page from 60 Days to Better English"
                   width={595}
                   height={842}
@@ -69,7 +69,7 @@ export default function FreeResourcesPage() {
                 </p>
                 <div className={styles.btnRow}>
                   <a
-                    href="/samples/Sample_Basic_English_Workbook.pdf"
+                    href="/pdf/samples/Sample_Basic_English_Workbook.pdf"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-primary"
@@ -90,7 +90,7 @@ export default function FreeResourcesPage() {
             <article className={styles.sampleCard}>
               <div className={styles.imageWrap}>
                 <Image
-                  src="/samples/sample-advanced.jpg"
+                  src="/pdf/samples/sample-advanced.jpg"
                   alt="Day 1 sample page from 60 Days to Advanced English Communication"
                   width={595}
                   height={842}
@@ -109,7 +109,7 @@ export default function FreeResourcesPage() {
                 </p>
                 <div className={styles.btnRow}>
                   <a
-                    href="/samples/Sample_Advanced_English_Workbook.pdf"
+                    href="/pdf/samples/Sample_Advanced_English_Workbook.pdf"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-primary"

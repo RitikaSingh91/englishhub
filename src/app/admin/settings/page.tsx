@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import { LoadingState } from '@/components/common/LoadingState';
 
 type AdminProfile = { name: string; role: string };
 
@@ -9,15 +10,23 @@ export default function SettingsPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/admin/settings')
+    const controller = new AbortController();
+    fetch('/api/admin/settings', { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to load admin settings.');
         return response.json();
       })
       .then((data) => setProfile(data.admin))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Unable to load admin settings.'));
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Unable to load admin settings.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -50,7 +59,7 @@ export default function SettingsPage() {
   return <>
     <div className="admin-page-head"><div><h1>Settings</h1><p>Update your admin profile and sign-in password.</p></div></div>
     <section className="admin-panel admin-settings-panel">
-      {profile ? <form className="admin-form" onSubmit={submit}>
+      {loading ? <LoadingState label="Loading account settings" variant="table" /> : profile ? <form className="admin-form" onSubmit={submit}>
         <label>Admin name<input name="fullName" defaultValue={profile.name} /></label>
         <label>Role<input value={profile.role} readOnly /></label>
         <div className="admin-form-divider"><h2>Change password</h2><p>Use at least 12 characters. Leave blank to keep your current password.</p></div>
@@ -59,7 +68,7 @@ export default function SettingsPage() {
         {error ? <p className="full admin-error" role="alert">{error}</p> : null}
         {message ? <p className="full admin-success-message" role="status">{message}</p> : null}
         <div className="full"><button className="admin-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Settings'}</button></div>
-      </form> : error ? <p className="admin-error" role="alert">{error}</p> : <p>Loading settings…</p>}
+      </form> : error ? <p className="admin-error" role="alert">{error}</p> : null}
     </section>
   </>;
 }

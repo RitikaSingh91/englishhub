@@ -6,13 +6,7 @@
       "title": "Basic to Intermediate English Workbook",
       "price": 1,
       "currency": "INR",
-      "files": [
-        {
-          "downloadTitle": "Basic English Workbook",
-          "fileName": "basic-english.pdf",
-          "filePath": "pdf/basic/basic-english.pdf"
-        }
-      ],
+      "samplePdfPath": "/pdf/samples/Sample_Basic_English_Workbook.pdf",
       "active": true
     },
     {
@@ -21,13 +15,7 @@
       "title": "Intermediate to Advanced English Workbook",
       "price": 1,
       "currency": "INR",
-      "files": [
-        {
-          "downloadTitle": "Advance English Workbook",
-          "fileName": "advance-english.pdf",
-          "filePath": "pdf/advance/advance-english.pdf"
-        }
-      ],
+      "samplePdfPath": "/pdf/samples/Sample_Advanced_English_Workbook.pdf",
       "active": true
     },
     {
@@ -36,18 +24,7 @@
       "title": "Complete English Workbook Bundle",
       "price": 1,
       "currency": "INR",
-      "files": [
-        {
-          "downloadTitle": "Basic English Workbook",
-          "fileName": "basic-english.pdf",
-          "filePath": "pdf/basic/basic-english.pdf"
-        },
-        {
-          "downloadTitle": "Advance English Workbook",
-          "fileName": "advance-english.pdf",
-          "filePath": "pdf/advance/advance-english.pdf"
-        }
-      ],
+      "samplePdfPath": "/pdf/samples/Sample_Basic_English_Workbook.pdf",
       "active": true
     }
   ]

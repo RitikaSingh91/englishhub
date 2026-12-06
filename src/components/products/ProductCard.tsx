@@ -34,6 +34,7 @@ export function ProductCard({ product, onPreviewSample }: ProductCardProps) {
         <div className={styles.metaRow}>
           <span className={styles.levelBadge}>{product.level}</span>
           <span className={styles.typeBadge}>{product.productType}</span>
+          {product.subjectCategory ? <span className={styles.typeBadge}>{product.subjectCategory}</span> : null}
         </div>
 
         <h3 className={styles.title}>

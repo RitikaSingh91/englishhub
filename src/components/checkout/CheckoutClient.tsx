@@ -12,6 +12,7 @@ import {
 } from '@/components/common/Icons';
 import { formatInr } from '@/data/products';
 import { SITE_CONFIG } from '@/data/site';
+import { LoadingState } from '@/components/common/LoadingState';
 import { trackAnalyticsEvent } from '@/lib/analytics/ga4';
 import type { CheckoutResponse } from '@/types/order';
 import styles from './CheckoutClient.module.css';
@@ -89,6 +90,7 @@ function saveRecentOrderLocally(orderId: string, claimToken: string) {
 export function CheckoutClient() {
   const {
     items,
+    isHydrated,
     subtotalInr,
     finalTotalInr,
     updateQuantity,
@@ -264,6 +266,10 @@ export function CheckoutClient() {
           : 'Unable to start checkout. Please try again.'
       );
     }
+  }
+
+  if (!isHydrated) {
+    return <LoadingState label="Loading your cart" variant="detail" />;
   }
 
   if (items.length === 0) {

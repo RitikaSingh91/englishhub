@@ -23,8 +23,10 @@ export interface Product {
   shortDescription: string;
   longDescription: string;
   level: LearningLevel;
+  subjectCategory?: string;
   category: 'single' | 'bundle';
   priceInr: number;
+  currency?: string;
   comparisonPriceInr?: number;
   savingsInr?: number;
   productType: 'Digital PDF';
@@ -32,10 +34,6 @@ export interface Product {
   featured: boolean;
   isBundle: boolean;
   includedSlugs: ProductSlug[];
-  storageObjectKeys: {
-    key: string;
-    label: string;
-  }[];
   samplePdfPath?: string;
   coverImageUrl?: string;
   samplePreviewImage?: string;

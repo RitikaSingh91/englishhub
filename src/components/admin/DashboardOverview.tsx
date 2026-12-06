@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { LoadingState } from '@/components/common/LoadingState';
 
 type DashboardData = {
   metrics: {
@@ -35,6 +36,7 @@ const currency = (amount: number) => `₹${amount.toLocaleString('en-IN', { maxi
 export function DashboardOverview() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -47,10 +49,14 @@ export function DashboardOverview() {
         if (active) {
           setData(result);
           setError('');
+          setLoading(false);
         }
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Unable to load dashboard data.');
+        if (active) {
+          setError(cause instanceof Error ? cause.message : 'Unable to load dashboard data.');
+          setLoading(false);
+        }
       });
     return () => { active = false; };
   }, []);
@@ -75,7 +81,7 @@ export function DashboardOverview() {
     </div>
 
     {error ? <p className="admin-error" role="alert">{error}</p> : null}
-    {!data && !error ? <p className="admin-empty">Loading your store overview…</p> : null}
+    {loading ? <LoadingState label="Loading your store overview" variant="metrics" /> : null}
 
     {data ? <>
       <section className="admin-grid admin-overview-grid" aria-label="Business summary">

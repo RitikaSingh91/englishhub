@@ -36,6 +36,16 @@
   grid-template-columns: 1fr;
 }
 
+.levelSection + .levelSection {
+  margin-top: 3rem;
+}
+
+.levelHeading {
+  margin: 0 0 1.25rem;
+  color: var(--color-ink);
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+}
+
 @media (min-width: 720px) {
   .grid {
     grid-template-columns: repeat(2, 1fr);

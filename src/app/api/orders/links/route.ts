@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { getPrisma } from '@/lib/db/prisma';
-import { getWorkbookConfigBySlug } from '@/data/products';
 import {
   issueFreshDownloadLinks,
   syncOrderWithRazorpayIfPending,
@@ -79,12 +78,12 @@ export async function POST(request: Request) {
     return NextResponse.json({
       status: 'paid',
       orderId: gatewayOrderId,
-      amountInr: Math.round(Number(currentOrder.totalAmount)),
+      amountInr: Number(currentOrder.totalAmount),
       customerName: currentOrder.customerName,
       customerEmail: currentOrder.customerEmail,
       items: payment.order.orderItems.map((item) => ({
         slug: item.product.slug,
-        title: getWorkbookConfigBySlug(item.product.slug)?.title ?? item.productName,
+        title: item.productName,
         quantity: item.quantity,
         unitPriceInr: Number(item.unitPrice),
       })),

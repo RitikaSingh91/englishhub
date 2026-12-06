@@ -1,6 +1,19 @@
+import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/admin';
 import { getPrisma } from '@/lib/db/prisma';
+import {
+  PUBLISHABLE_LEARNING_LEVELS,
+  isUploadedPrivatePdfKeyForLevel,
+  isValidPrivatePdfKey,
+} from '@/lib/products/learning-level';
+import { revalidateProductPages } from '@/lib/products/revalidation';
+import {
+  downloadWorkbookPdf,
+  InvalidWorkbookPdfError,
+  WorkbookPdfNotFoundError,
+  WorkbookStorageConfigurationError,
+} from '@/lib/storage/workbook-pdfs';
 
 export async function GET() {
   if (!await requireAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -13,7 +26,10 @@ export async function GET() {
         bundleComponents: { select: { productId: true, product: { select: { productName: true } } } },
       },
     });
-    return NextResponse.json({ products });
+    return NextResponse.json(
+      { products },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (error) {
     console.error('Admin products query error:', error);
     return NextResponse.json({ error: 'Unable to load products.' }, { status: 500 });
@@ -23,29 +39,72 @@ export async function GET() {
 export async function POST(request: Request) {
   if (!await requireAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
-    const body = await request.json();
-    const productName = String(body.productName || '').trim();
-    const slug = String(body.slug || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid product details.' }, { status: 400 });
+    }
+    const raw = body as Record<string, unknown>;
+    const productName = typeof raw.productName === 'string' ? raw.productName.trim() : '';
+    const description = typeof raw.description === 'string' ? raw.description.trim() : '';
+    const slug = typeof raw.slug === 'string'
+      ? raw.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      : '';
+    const pdfFileKey = typeof raw.pdfFileKey === 'string' ? raw.pdfFileKey : '';
     const price = Number(body.price);
     const originalPrice = Number(body.originalPrice);
-    if (!productName || !slug || !body.description || !body.pdfFileKey || !Number.isFinite(price) || price < 0 || !Number.isFinite(originalPrice) || originalPrice < price) {
+    if (!productName || productName.length > 180 || !slug || slug.length > 180 || !description || description.length > 2000 || !pdfFileKey || !Number.isFinite(price) || price < 0 || !Number.isFinite(originalPrice) || originalPrice < price) {
       return NextResponse.json({ error: 'Enter a name, description, PDF file, valid prices, and an original price no lower than the selling price.' }, { status: 400 });
     }
+    if (!isValidPrivatePdfKey(pdfFileKey)) {
+      return NextResponse.json({ error: 'Choose a PDF from private workbook storage.' }, { status: 400 });
+    }
     const categories = ['Grammar', 'Vocabulary', 'Speaking', 'Writing', 'Reading', 'Other'];
-    if (body.category !== undefined && !categories.includes(String(body.category))) {
+    const category = typeof raw.category === 'string' ? raw.category.trim() : 'Other';
+    if (!categories.includes(category)) {
       return NextResponse.json({ error: 'Select a valid PDF category.' }, { status: 400 });
     }
-    const productType = body.productType === 'BUNDLE_PDF' ? 'BUNDLE_PDF' : 'WORKBOOK_PDF';
-    const skillLevels = ['BASIC', 'INTERMEDIATE', 'ADVANCED', 'BASIC_TO_INTERMEDIATE', 'INTERMEDIATE_TO_ADVANCED', 'ALL_LEVELS'] as const;
-    const skillLevel = skillLevels.find((level) => level === body.skillLevel);
+    const productType = raw.productType === undefined ? 'WORKBOOK_PDF' : raw.productType;
+    if (productType !== 'WORKBOOK_PDF' && productType !== 'BUNDLE_PDF') {
+      return NextResponse.json({ error: 'Select a valid product type.' }, { status: 400 });
+    }
+    const allowedLevels = productType === 'BUNDLE_PDF'
+      ? ['ALL_LEVELS'] as const
+      : PUBLISHABLE_LEARNING_LEVELS.map(({ value }) => value);
+    const skillLevel = allowedLevels.find((level) => level === raw.skillLevel);
     if (!skillLevel) return NextResponse.json({ error: 'Select a valid learning level.' }, { status: 400 });
+    if (productType === 'WORKBOOK_PDF' && !isUploadedPrivatePdfKeyForLevel(pdfFileKey, skillLevel)) {
+      return NextResponse.json({ error: 'Upload the PDF into the selected private learning-level folder before publishing.' }, { status: 400 });
+    }
     const rawComponentIds: unknown[] = Array.isArray(body.bundleProductIds) ? body.bundleProductIds : [];
     const componentIds = Array.from(new Set(rawComponentIds.filter((id): id is string => typeof id === 'string')));
     if (productType === 'BUNDLE_PDF' && componentIds.length < 1) {
       return NextResponse.json({ error: 'Select at least one product included in this bundle.' }, { status: 400 });
     }
+    if (productType !== 'BUNDLE_PDF' && componentIds.length) {
+      return NextResponse.json({ error: 'Only bundles can include other products.' }, { status: 400 });
+    }
+    if (raw.isActive !== undefined && typeof raw.isActive !== 'boolean') {
+      return NextResponse.json({ error: 'Publication status must be a boolean.' }, { status: 400 });
+    }
 
     const prisma = getPrisma();
+    if (await prisma.product.findUnique({ where: { slug }, select: { id: true } })) {
+      return NextResponse.json(
+        { error: 'A product with this title or slug already exists. Edit the existing product instead.' },
+        { status: 409 }
+      );
+    }
+    try {
+      await downloadWorkbookPdf(pdfFileKey);
+    } catch (error) {
+      if (error instanceof WorkbookPdfNotFoundError) {
+        return NextResponse.json({ error: 'The uploaded PDF could not be found in private workbook storage.' }, { status: 400 });
+      }
+      if (error instanceof InvalidWorkbookPdfError) {
+        return NextResponse.json({ error: 'The selected file is not a valid PDF.' }, { status: 400 });
+      }
+      throw error;
+    }
     if (componentIds.length) {
       const available = await prisma.product.count({ where: { id: { in: componentIds }, isActive: true } });
       if (available !== componentIds.length) return NextResponse.json({ error: 'One or more selected bundle products are unavailable.' }, { status: 400 });
@@ -54,23 +113,33 @@ export async function POST(request: Request) {
     const product = await prisma.product.create({ data: {
       productName,
       slug,
-      description: String(body.description),
+      description,
       productType,
       skillLevel,
-      category: String(body.category || 'Other').trim(),
+      category,
       price,
       originalPrice,
-      productImage: body.productImage ? String(body.productImage) : null,
-      pdfFileKey: String(body.pdfFileKey),
-      isActive: body.isActive !== false,
+      productImage: typeof raw.productImage === 'string' && raw.productImage.trim() ? raw.productImage.trim() : null,
+      pdfFileKey,
+      isActive: raw.isActive !== false,
       ...(componentIds.length ? {
         bundleComponents: {
           create: componentIds.map((productId: string) => ({ product: { connect: { id: productId } } })),
         },
       } : {}),
     } });
+    revalidateProductPages(product.slug);
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
+    if (error instanceof WorkbookStorageConfigurationError) {
+      return NextResponse.json({ error: 'Private workbook storage is not configured.' }, { status: 503 });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json(
+        { error: 'A product with this title or slug already exists. Edit the existing product instead.' },
+        { status: 409 }
+      );
+    }
     console.error('Create product error:', error);
     return NextResponse.json({ error: 'Could not create product.' }, { status: 500 });
   }

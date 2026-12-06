@@ -2,9 +2,7 @@ import type { Product, ProductSlug } from '@/types/product';
 import workbookConfig from '../../products.json';
 
 export type WorkbookFileConfig = {
-  downloadTitle?: string;
-  fileName: string;
-  filePath: string;
+  samplePdfPath: string;
 };
 
 export type WorkbookProductConfig = {
@@ -13,7 +11,7 @@ export type WorkbookProductConfig = {
   title: string;
   price: number;
   currency: string;
-  files: WorkbookFileConfig[];
+  samplePdfPath: string;
   active: boolean;
 };
 
@@ -25,14 +23,6 @@ export function getWorkbookConfigBySlug(slug: string): WorkbookProductConfig | u
 
 export function getWorkbookConfigById(id: string): WorkbookProductConfig | undefined {
   return WORKBOOK_PRODUCTS.find((product) => product.id === id);
-}
-
-export function getWorkbookTitleForFile(filePath: string): string {
-  for (const product of WORKBOOK_PRODUCTS) {
-    const file = product.files.find((candidate) => candidate.filePath === filePath);
-    if (file) return file.downloadTitle ?? product.title;
-  }
-  return filePath;
 }
 
 function requireWorkbook(id: string): WorkbookProductConfig {
@@ -75,12 +65,8 @@ export const PRODUCTS: Product[] = [
     featured: true,
     isBundle: false,
     includedSlugs: [BASIC_BOOK.slug],
-    storageObjectKeys: BASIC_BOOK.files.map((file) => ({
-      key: file.filePath,
-      label: BASIC_BOOK.title,
-    })),
-    samplePdfPath: '/samples/Sample_Basic_English_Workbook.pdf',
-    samplePreviewImage: '/samples/sample-basic.jpg',
+    samplePdfPath: BASIC_BOOK.samplePdfPath,
+    samplePreviewImage: '/pdf/samples/sample-basic.jpg',
     samplePreviewAlt:
       'Day 1 sample page from 60 Days to Better English showing Vocabulary, Grammar, and Speaking sections',
     coverAccent: 'blue',
@@ -160,12 +146,8 @@ export const PRODUCTS: Product[] = [
     featured: true,
     isBundle: false,
     includedSlugs: [ADVANCED_BOOK.slug],
-    storageObjectKeys: ADVANCED_BOOK.files.map((file) => ({
-      key: file.filePath,
-      label: ADVANCED_BOOK.title,
-    })),
-    samplePdfPath: '/samples/Sample_Advanced_English_Workbook.pdf',
-    samplePreviewImage: '/samples/sample-advanced.jpg',
+    samplePdfPath: ADVANCED_BOOK.samplePdfPath,
+    samplePreviewImage: '/pdf/samples/sample-advanced.jpg',
     samplePreviewAlt:
       'Day 1 sample page from 60 Days to Advanced English Communication showing Small Talk and Networking',
     coverAccent: 'peach',
@@ -248,12 +230,8 @@ export const PRODUCTS: Product[] = [
     featured: true,
     isBundle: true,
     includedSlugs: [BASIC_BOOK.slug, ADVANCED_BOOK.slug],
-    storageObjectKeys: BUNDLE_BOOK.files.map((file) => ({
-      key: file.filePath,
-      label: getWorkbookTitleForFile(file.filePath),
-    })),
-    samplePdfPath: '/samples/Sample_Basic_English_Workbook.pdf',
-    samplePreviewImage: '/samples/sample-basic.jpg',
+    samplePdfPath: BUNDLE_BOOK.samplePdfPath,
+    samplePreviewImage: '/pdf/samples/sample-basic.jpg',
     samplePreviewAlt:
       'Preview page from the Complete English Workbook Bundle showing Day 1 structure',
     coverAccent: 'bundle',

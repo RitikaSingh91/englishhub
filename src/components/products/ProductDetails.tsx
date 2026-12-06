@@ -73,6 +73,7 @@ export function ProductDetails({
             <div className={styles.badges}>
               <span className={styles.levelBadge}>{product.level}</span>
               <span className={styles.typeBadge}>{product.productType}</span>
+              {product.subjectCategory ? <span className={styles.typeBadge}>{product.subjectCategory}</span> : null}
             </div>
 
             <h1 id="product-title" className={styles.title}>

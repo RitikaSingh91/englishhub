@@ -4,7 +4,6 @@ import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getPublishedProductsForCheckout } from '@/lib/products/catalog';
 import { generateOrderNumber } from '@/lib/orders/fulfillment';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
-import { getWorkbookConfigBySlug } from '@/data/products';
 import {
   getRazorpayClient,
   getRazorpayPublicKeyId,
@@ -95,7 +94,7 @@ export async function POST(request: Request) {
     const resolvedItems = itemsCheck.resolved;
     const customer = customerCheck.data;
     const currencies = resolvedItems.map(
-      (item) => getWorkbookConfigBySlug(item.product.slug)?.currency
+      (item) => item.product.currency ?? 'INR'
     );
     if (currencies.some((currency) => currency !== 'INR')) {
       return NextResponse.json(

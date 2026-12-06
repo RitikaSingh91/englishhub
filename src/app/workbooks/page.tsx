@@ -52,7 +52,7 @@ export default async function WorkbooksPage() {
             subtitle={bundle ? `Choose the workbook that matches your current English level, or save with the Complete Bundle at ${formatInr(bundle.priceInr)} instead of ${formatInr(individualPrice)} when buying the listed individual workbooks separately.` : 'Browse the current digital PDF workbooks available in the store.'}
           />
 
-          <ProductGrid products={products} showFilters />
+          <ProductGrid products={products} showFilters showLevelSections />
         </div>
       </section>
 

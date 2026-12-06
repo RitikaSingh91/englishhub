@@ -24,11 +24,17 @@ const prisma = new PrismaClient({ adapter });
 
 function getWorkbook(id: string) {
   const product = workbookConfig.products.find((item) => item.id === id);
-  if (!product || !product.files.length) {
+  if (!product) {
     throw new Error(`Missing workbook configuration for ${id}.`);
   }
   return product;
 }
+
+const PRIVATE_PDF_KEYS = {
+  basic: 'workbooks/pdf/basic/basic-english.pdf',
+  adv: 'workbooks/pdf/advanced/advance-english.pdf',
+  bundle: 'workbooks/pdf/basic/basic-english.pdf',
+} as const;
 
 async function main() {
   console.log('Seeding Neon PostgreSQL database for EnglishHub...');
@@ -39,76 +45,43 @@ async function main() {
   const bundleConfig = getWorkbook('bundle');
   const basicWorkbook = await prisma.product.upsert({
     where: { slug: basicConfig.slug },
-    update: {
-      productName: basicConfig.title,
-      description:
-        'A practical 60-day English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
-      productType: ProductType.WORKBOOK_PDF,
-      skillLevel: SkillLevel.BASIC_TO_INTERMEDIATE,
-      price: basicConfig.price.toFixed(2),
-      currency: basicConfig.currency,
-      productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: basicConfig.files[0].filePath,
-      isActive: true,
-    },
+    update: {},
     create: {
       productName: basicConfig.title,
       slug: basicConfig.slug,
       description:
         'A practical 60-day English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
       productType: ProductType.WORKBOOK_PDF,
-      skillLevel: SkillLevel.BASIC_TO_INTERMEDIATE,
+      skillLevel: SkillLevel.BASIC,
       price: basicConfig.price.toFixed(2),
       currency: basicConfig.currency,
-      productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: basicConfig.files[0].filePath,
+      productImage: '/pdf/samples/sample-basic.jpg',
+      pdfFileKey: PRIVATE_PDF_KEYS.basic,
       isActive: true,
     },
   });
 
   const advancedWorkbook = await prisma.product.upsert({
     where: { slug: advancedConfig.slug },
-    update: {
-      productName: advancedConfig.title,
-      description:
-        'A structured 60-day workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
-      productType: ProductType.WORKBOOK_PDF,
-      skillLevel: SkillLevel.INTERMEDIATE_TO_ADVANCED,
-      price: advancedConfig.price.toFixed(2),
-      currency: advancedConfig.currency,
-      productImage: '/samples/sample-advanced.jpg',
-      pdfFileKey: advancedConfig.files[0].filePath,
-      isActive: true,
-    },
+    update: {},
     create: {
       productName: advancedConfig.title,
       slug: advancedConfig.slug,
       description:
         'A structured 60-day workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
       productType: ProductType.WORKBOOK_PDF,
-      skillLevel: SkillLevel.INTERMEDIATE_TO_ADVANCED,
+      skillLevel: SkillLevel.ADVANCED,
       price: advancedConfig.price.toFixed(2),
       currency: advancedConfig.currency,
-      productImage: '/samples/sample-advanced.jpg',
-      pdfFileKey: advancedConfig.files[0].filePath,
+      productImage: '/pdf/samples/sample-advanced.jpg',
+      pdfFileKey: PRIVATE_PDF_KEYS.adv,
       isActive: true,
     },
   });
 
   const bundleWorkbook = await prisma.product.upsert({
     where: { slug: bundleConfig.slug },
-    update: {
-      productName: bundleConfig.title,
-      description:
-        'Get both 60-day English PDF workbooks together and follow a complete beginner-to-advanced learning journey.',
-      productType: ProductType.BUNDLE_PDF,
-      skillLevel: SkillLevel.ALL_LEVELS,
-      price: bundleConfig.price.toFixed(2),
-      currency: bundleConfig.currency,
-      productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: bundleConfig.files[0].filePath,
-      isActive: true,
-    },
+    update: {},
     create: {
       productName: bundleConfig.title,
       slug: bundleConfig.slug,
@@ -118,8 +91,8 @@ async function main() {
       skillLevel: SkillLevel.ALL_LEVELS,
       price: bundleConfig.price.toFixed(2),
       currency: bundleConfig.currency,
-      productImage: '/samples/sample-basic.jpg',
-      pdfFileKey: bundleConfig.files[0].filePath,
+      productImage: '/pdf/samples/sample-basic.jpg',
+      pdfFileKey: PRIVATE_PDF_KEYS.bundle,
       isActive: true,
     },
   });

@@ -19,7 +19,7 @@ This document explains how to create, configure, migrate, seed, test, deploy, an
 
 ## 2. Environment Variables (`.env.local`)
 
-Copy `.env.example` to `.env.local` and fill in your real values (never commit `.env.local`; keep `RAZORPAY_SECRET_KEY_ID` server-side and never prefix it with `NEXT_PUBLIC_`):
+Set the required local values in `.env.local` (never commit it; keep `RAZORPAY_SECRET_KEY_ID` server-side and never prefix it with `NEXT_PUBLIC_`):
 
 ```env
 DATABASE_URL="postgresql://USER:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/englishhub?sslmode=require"
@@ -30,8 +30,10 @@ NEXT_PUBLIC_RAZORPAY_KEY_ID="rzp_test_xxxxxxxx"
 RAZORPAY_SECRET_KEY_ID="your-razorpay-secret"
 RESEND_API_KEY="re_xxxxxxxx"
 EMAIL_FROM="orders@englishhub.in"
-PRIVATE_WORKBOOKS_DIR="private/workbooks"
+WORKBOOK_STORAGE_DRIVER="local"
 ```
+
+For production, set `WORKBOOK_STORAGE_DRIVER="s3"` and configure the private bucket settings described in Section 6. Do not add storage credentials to source control.
 
 ---
 
@@ -81,17 +83,20 @@ npm run db:migrate -- --name describe_your_change
 
 ---
 
-## 6. Secure Digital PDF Delivery
+## 6. Private PDF Storage and Download Endpoint
 
-- Paid PDFs live in `PRIVATE_WORKBOOKS_DIR` (`private/workbooks/`), **never** inside `public/`.
+- Paid workbook PDFs are stored locally under `private/workbooks/pdf/{basic,intermediate,advanced}/` during development. Production uses the S3-compatible private storage adapter; paid PDFs must never be stored under `public/` or exposed through public object URLs. Free sample files remain under `public/pdf/samples/`.
+- The product and download-entitlement rows store relative keys such as `workbooks/pdf/basic/basic-english.pdf`; they do not store public URLs or absolute filesystem paths.
 - After payment confirmation, `issueFreshDownloadLinks` stores a salted HMAC hash (`download_token_hash`) in `digital_downloads` with a 10-minute `expires_at` timestamp and `max_downloads = 10`.
-- `GET /api/downloads?token=...` validates the token hash, checks `order_status = CONFIRMED`, `payment_status = CAPTURED`, `download_status = ACTIVE`, expiration, and download limit, increments `download_count`, and streams the PDF with `Cache-Control: private, no-store`.
+- `GET /api/downloads?token=...` validates the token hash, checks `order_status = CONFIRMED`, `payment_status = CAPTURED`, `download_status = ACTIVE`, expiration, and download limit, increments `download_count`, and streams the private PDF with `Cache-Control: private, no-store`.
+- Admin upload selects the private category from the product's learning level. Local development writes to the private filesystem; production must configure `WORKBOOK_STORAGE_DRIVER=s3`, `WORKBOOK_STORAGE_BUCKET`, `WORKBOOK_STORAGE_REGION`, `WORKBOOK_STORAGE_ACCESS_KEY_ID`, and `WORKBOOK_STORAGE_SECRET_ACCESS_KEY`. Optional `WORKBOOK_STORAGE_ENDPOINT` and `WORKBOOK_STORAGE_FORCE_PATH_STYLE` settings support compatible providers. Keep the bucket private and use least-privilege credentials.
+- Before updating existing database paths, back up the database and run `npm run db:migrate-workbook-storage` as a dry run. Apply the reviewed mapping with `npm run db:migrate-workbook-storage -- --apply`. To copy local PDFs to the configured private bucket, run `npm run storage:migrate-to-s3`; this retains local copies. Verify the resulting product mappings and private downloads before removing any local files.
 
 ---
 
 ## 7. Deploying to Netlify
 
-1. Add all required variables from `.env.example` into **Netlify → Site configuration → Environment variables** (keep `DATABASE_URL`, `DIRECT_URL`, `RAZORPAY_SECRET_KEY_ID`, `AUTH_SECRET`, `DOWNLOAD_TOKEN_SECRET`, and `RESEND_API_KEY` secret).
+1. Add all required variables to **Netlify → Site configuration → Environment variables** (keep `DATABASE_URL`, `DIRECT_URL`, `RAZORPAY_SECRET_KEY_ID`, `AUTH_SECRET`, `DOWNLOAD_TOKEN_SECRET`, `RESEND_API_KEY`, and workbook storage credentials secret).
 2. `package.json` runs `prisma generate && next build` automatically during Netlify builds.
 3. Run `npm run db:deploy` against production Neon before promoting a release with schema changes.
 

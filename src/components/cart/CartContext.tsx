@@ -25,6 +25,7 @@ export interface ResolvedCartItem {
 
 interface CartContextValue {
   items: ResolvedCartItem[];
+  isHydrated: boolean;
   itemCount: number;
   subtotalInr: number;
   finalTotalInr: number;
@@ -72,6 +73,14 @@ function getServerCartSnapshot(): string {
   return EMPTY_CART_SNAPSHOT;
 }
 
+function getHydratedSnapshot(): boolean {
+  return true;
+}
+
+function getServerHydratedSnapshot(): boolean {
+  return false;
+}
+
 function parseCartSnapshot(snapshot: string): CartItem[] {
   try {
     const parsed = JSON.parse(snapshot);
@@ -111,6 +120,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     subscribeToCart,
     getCartSnapshot,
     getServerCartSnapshot
+  );
+  const isHydrated = useSyncExternalStore(
+    subscribeToCart,
+    getHydratedSnapshot,
+    getServerHydratedSnapshot
   );
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -211,6 +225,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CartContextValue>(
     () => ({
       items: resolvedItems,
+      isHydrated,
       itemCount,
       subtotalInr,
       finalTotalInr: subtotalInr,
@@ -225,6 +240,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }),
     [
       resolvedItems,
+      isHydrated,
       itemCount,
       subtotalInr,
       isDrawerOpen,

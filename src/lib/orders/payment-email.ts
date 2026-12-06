@@ -1,9 +1,12 @@
-import { PaymentStatus } from '@prisma/client';
-import { getWorkbookConfigBySlug, getWorkbookTitleForFile } from '@/data/products';
+import { DownloadStatus, PaymentStatus } from '@prisma/client';
 import { SITE_CONFIG, getSiteUrl } from '@/data/site';
 import { getPrisma } from '@/lib/db/prisma';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
-import { downloadConfiguredWorkbookPdf } from '@/lib/storage/workbook-pdfs';
+import {
+  getProductIdsCoveredByPurchase,
+  getProductPdfMappings,
+} from '@/lib/products/pdf-mapping';
+import { downloadWorkbookPdf } from '@/lib/storage/workbook-pdfs';
 
 const escapeHtml = (value: string) => value
   .replaceAll('&', '&amp;')
@@ -31,7 +34,27 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
               productName: true,
               quantity: true,
               productId: true,
-              product: { select: { slug: true } },
+              product: {
+                select: {
+                  id: true,
+                  productName: true,
+                  slug: true,
+                  productType: true,
+                  pdfFileKey: true,
+                  bundleComponents: {
+                    select: {
+                      product: {
+                        select: {
+                          id: true,
+                          productName: true,
+                          slug: true,
+                          pdfFileKey: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
           digitalDownloads: { include: { product: { select: { productName: true } } } },
@@ -59,17 +82,23 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
 
   const expiresAt = new Date(now.getTime() + SITE_CONFIG.signedUrlExpirySeconds * 1000);
   const allowedDownloads = payment.order.digitalDownloads.filter((download) =>
+    download.downloadStatus !== DownloadStatus.REVOKED &&
+    download.downloadStatus !== DownloadStatus.LIMIT_REACHED &&
     payment.order.orderItems.some((item) =>
-      item.productId === download.productId &&
-      getWorkbookConfigBySlug(item.product.slug)?.files.some(
-        (file) => file.filePath === download.downloadUrlKey
-      )
+      getProductIdsCoveredByPurchase(item.product).includes(download.productId)
     )
   );
   const grants = allowedDownloads.map((download) => {
+    const mapping = payment.order.orderItems
+      .flatMap((item) => getProductPdfMappings(item.product))
+      .find(
+        (file) =>
+          file.filePath === download.downloadUrlKey
+      );
     const token = generateOpaqueToken();
     return {
       download,
+      label: mapping?.label ?? download.downloadUrlKey.split('/').pop() ?? download.product.productName,
       token,
       tokenHash: hashToken(token),
     };
@@ -91,8 +120,8 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
     const productLines = payment.order.orderItems
       .map((item) => `<li>${escapeHtml(item.productName)}${item.quantity > 1 ? ` &times; ${item.quantity}` : ''}</li>`)
       .join('');
-    const downloadLinks = grants.map(({ download, token }) =>
-      `<li><a href="${getSiteUrl()}/api/downloads?token=${encodeURIComponent(token)}">Download ${escapeHtml(getWorkbookTitleForFile(download.downloadUrlKey))}</a></li>`
+    const downloadLinks = grants.map(({ label, token }) =>
+      `<li><a href="${getSiteUrl()}/api/downloads?token=${encodeURIComponent(token)}">Download ${escapeHtml(label)}</a></li>`
     ).join('');
     const customerName = escapeHtml(payment.order.customerName || 'Learner');
 
@@ -101,7 +130,7 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
     );
     const attachments = [];
     for (const download of uniqueDownloads.values()) {
-      const fileBytes = await downloadConfiguredWorkbookPdf(download.downloadUrlKey);
+      const fileBytes = await downloadWorkbookPdf(download.downloadUrlKey);
       const fileName =
         download.downloadUrlKey.split('/').pop() ?? 'englishhub-workbook.pdf';
       attachments.push({

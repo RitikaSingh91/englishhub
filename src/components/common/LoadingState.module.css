@@ -1,0 +1,113 @@
+.state {
+  display: grid;
+  gap: 1.25rem;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 4vw, 3rem) 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #5d3840;
+  font-weight: 600;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid #e8dadd;
+  border-top-color: #762c3d;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.skeletons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  min-height: 7rem;
+  padding: 1.25rem;
+  border: 1px solid #eee6e0;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.bar {
+  display: block;
+  width: 72%;
+  height: 0.8rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, #f3efec 25%, #faf8f6 50%, #f3efec 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.short {
+  width: 45%;
+}
+
+.catalog .skeletons {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.catalog .card {
+  min-height: 15rem;
+}
+
+.detail .skeletons {
+  grid-template-columns: 1.4fr 1fr;
+}
+
+.detail .card {
+  min-height: 20rem;
+}
+
+.admin .skeletons,
+.metrics .skeletons {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.table .skeletons {
+  grid-template-columns: 1fr;
+}
+
+.table .card {
+  min-height: 4.5rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .skeletons,
+  .catalog .skeletons,
+  .detail .skeletons,
+  .admin .skeletons,
+  .metrics .skeletons {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .bar {
+    animation: none;
+  }
+}

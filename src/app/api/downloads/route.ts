@@ -2,10 +2,12 @@ import { NextResponse } from 'next/server';
 import { DownloadStatus, OrderStatus, PaymentStatus } from '@prisma/client';
 import { getPrisma } from '@/lib/db/prisma';
 import { hashToken } from '@/lib/orders/tokens';
-import { getWorkbookConfigBySlug } from '@/data/products';
+import { getProductIdsCoveredByPurchase } from '@/lib/products/pdf-mapping';
+import { isValidPrivatePdfKey } from '@/lib/products/learning-level';
 import {
-  downloadConfiguredWorkbookPdf,
+  downloadWorkbookPdf,
   WorkbookPdfNotFoundError,
+  WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
 export async function GET(request: Request) {
@@ -26,7 +28,17 @@ export async function GET(request: Request) {
       where: { downloadTokenHash: hashToken(token) },
       include: {
         order: {
-          include: { orderItems: { include: { product: true } } },
+          include: {
+            orderItems: {
+              include: {
+                product: {
+                  include: {
+                    bundleComponents: { include: { product: true } },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -37,7 +49,17 @@ export async function GET(request: Request) {
           digitalDownload: {
             include: {
               order: {
-                include: { orderItems: { include: { product: true } } },
+                include: {
+                  orderItems: {
+                    include: {
+                      product: {
+                        include: {
+                          bundleComponents: { include: { product: true } },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
@@ -68,20 +90,10 @@ export async function GET(request: Request) {
       );
     }
 
-    const purchasedFiles = record.order.orderItems.flatMap((item) => {
-      const config = getWorkbookConfigBySlug(item.product.slug);
-      if (!config) return [];
-      return config.files.map((file) => ({
-        productId: item.productId,
-        filePath: file.filePath,
-      }));
-    });
-    const purchasedFile = purchasedFiles.find(
-      (file) =>
-        file.productId === record.productId &&
-        file.filePath === record.downloadUrlKey
+    const productWasPurchased = record.order.orderItems.some((item) =>
+      getProductIdsCoveredByPurchase(item.product).includes(record.productId)
     );
-    if (!purchasedFile) {
+    if (!productWasPurchased || !isValidPrivatePdfKey(record.downloadUrlKey)) {
       return NextResponse.json(
         { error: 'This workbook is not included in the verified order.' },
         { status: 403 }
@@ -119,7 +131,7 @@ export async function GET(request: Request) {
 
     let fileBytes: Buffer;
     try {
-      fileBytes = await downloadConfiguredWorkbookPdf(purchasedFile.filePath);
+      fileBytes = await downloadWorkbookPdf(record.downloadUrlKey);
     } catch (error) {
       if (!(error instanceof WorkbookPdfNotFoundError)) throw error;
       return NextResponse.json(
@@ -152,6 +164,12 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof WorkbookStorageConfigurationError) {
+      return NextResponse.json(
+        { error: 'Private workbook storage is not configured. Please contact support.' },
+        { status: 503 }
+      );
+    }
     console.error('Secure PDF download error:', error);
     return NextResponse.json(
       { error: 'Unable to deliver PDF right now.' },

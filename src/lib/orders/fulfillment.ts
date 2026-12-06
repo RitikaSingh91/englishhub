@@ -5,12 +5,12 @@ import {
   PaymentStatus,
   type Order,
 } from '@prisma/client';
-import {
-  getWorkbookConfigBySlug,
-  getWorkbookTitleForFile,
-} from '@/data/products';
 import { SITE_CONFIG } from '@/data/site';
 import { getPrisma } from '@/lib/db/prisma';
+import {
+  getProductIdsCoveredByPurchase,
+  getProductPdfMappings,
+} from '@/lib/products/pdf-mapping';
 import { getRazorpayClient } from '@/lib/razorpay/server';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
 import { sendPaymentConfirmationEmail } from '@/lib/orders/payment-email';
@@ -111,15 +111,26 @@ export async function fulfillPaidOrderIdempotently(params: {
       string,
       { productId: string; storageKey: string }
     >();
-
+    const existingEntitlements = await tx.digitalDownload.findMany({
+      where: { orderId: order.id },
+      select: { productId: true, downloadUrlKey: true },
+    });
     for (const item of order.orderItems) {
-      const config = getWorkbookConfigBySlug(item.product.slug);
-      if (!config) {
-        throw new Error(`Missing workbook configuration for ${item.product.slug}.`);
-      }
-      for (const file of config.files) {
-        uniqueFiles.set(file.filePath, {
-          productId: item.product.id,
+      const coveredProductIds = new Set(
+        getProductIdsCoveredByPurchase(item.product)
+      );
+      for (const file of getProductPdfMappings(item.product)) {
+        if (
+          existingEntitlements.some(
+            (entitlement) =>
+              entitlement.downloadUrlKey === file.filePath &&
+              coveredProductIds.has(entitlement.productId)
+          )
+        ) {
+          continue;
+        }
+        uniqueFiles.set(`${file.productId}:${file.filePath}`, {
+          productId: file.productId,
           storageKey: file.filePath,
         });
       }
@@ -223,7 +234,19 @@ export async function issueFreshDownloadLinks(
     where: { id: orderId },
     include: {
       orderItems: {
-        include: { product: true },
+        include: {
+          product: {
+            include: {
+              bundleComponents: { include: { product: true } },
+            },
+          },
+        },
+      },
+      digitalDownloads: {
+        select: {
+          productId: true,
+          downloadUrlKey: true,
+        },
       },
     },
   });
@@ -231,17 +254,31 @@ export async function issueFreshDownloadLinks(
 
   const expectedFiles = new Map<
     string,
-    { productId: string; label: string }
+    { productId: string; filePath: string; label: string }
   >();
   for (const item of order.orderItems) {
-    const config = getWorkbookConfigBySlug(item.product.slug);
-    if (!config) {
-      throw new Error(`Missing workbook configuration for ${item.product.slug}.`);
-    }
-    for (const file of config.files) {
-      expectedFiles.set(file.filePath, {
-        productId: item.product.id,
-        label: getWorkbookTitleForFile(file.filePath),
+    const coveredProductIds = new Set(getProductIdsCoveredByPurchase(item.product));
+    const savedEntitlements = order.digitalDownloads.filter(
+      (download) => coveredProductIds.has(download.productId)
+    );
+    const currentMappings = getProductPdfMappings(item.product);
+    const files = savedEntitlements.length
+      ? savedEntitlements.map((download) => {
+          const current = currentMappings.find(
+            (file) => file.filePath === download.downloadUrlKey
+          );
+          return {
+            productId: download.productId,
+            filePath: download.downloadUrlKey,
+            label: current?.label ?? download.downloadUrlKey.split('/').pop() ?? item.product.productName,
+          };
+        })
+      : currentMappings;
+    for (const file of files) {
+      expectedFiles.set(`${file.productId}:${file.filePath}`, {
+        productId: file.productId,
+        filePath: file.filePath,
+        label: file.label,
       });
     }
   }
@@ -251,13 +288,13 @@ export async function issueFreshDownloadLinks(
   );
   const links: DownloadLinkItem[] = [];
 
-  for (const [filePath, expected] of expectedFiles) {
+  for (const expected of expectedFiles.values()) {
     const dl = await prisma.digitalDownload.upsert({
       where: {
         orderId_productId_downloadUrlKey: {
           orderId,
           productId: expected.productId,
-          downloadUrlKey: filePath,
+          downloadUrlKey: expected.filePath,
         },
       },
       update: {},
@@ -266,7 +303,7 @@ export async function issueFreshDownloadLinks(
         orderId,
         productId: expected.productId,
         downloadTokenHash: hashToken(generateOpaqueToken()),
-        downloadUrlKey: filePath,
+        downloadUrlKey: expected.filePath,
         expiresAt,
         maxDownloads: 10,
         downloadStatus: DownloadStatus.ACTIVE,
@@ -287,7 +324,17 @@ export async function issueFreshDownloadLinks(
       continue;
     }
 
-    if (dl.downloadUrlKey !== filePath) {
+    if (dl.downloadStatus === DownloadStatus.REVOKED) {
+      links.push({
+        label: expected.label,
+        url: '',
+        expiresInSeconds: 0,
+        unavailableReason: 'revoked',
+      });
+      continue;
+    }
+
+    if (dl.downloadUrlKey !== expected.filePath) {
       throw new Error('Download entitlement does not match product configuration.');
     }
 

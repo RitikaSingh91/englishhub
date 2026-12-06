@@ -41,7 +41,7 @@ export function ProductPreview() {
                   aria-label="Enlarge Basic to Intermediate Day 1 sample page"
                 >
                   <Image
-                    src="/samples/sample-basic.jpg"
+                    src="/pdf/samples/sample-basic.jpg"
                     alt="Day 1 sample page from 60 Days to Better English workbook"
                     width={595}
                     height={842}
@@ -62,7 +62,7 @@ export function ProductPreview() {
                       Enlarge Page
                     </button>
                     <a
-                      href="/samples/Sample_Basic_English_Workbook.pdf"
+                      href="/pdf/samples/Sample_Basic_English_Workbook.pdf"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-ghost"
@@ -84,7 +84,7 @@ export function ProductPreview() {
                   aria-label="Enlarge Intermediate to Advanced Day 1 sample page"
                 >
                   <Image
-                    src="/samples/sample-advanced.jpg"
+                    src="/pdf/samples/sample-advanced.jpg"
                     alt="Day 1 sample page from 60 Days to Advanced English Communication workbook"
                     width={595}
                     height={842}
@@ -107,7 +107,7 @@ export function ProductPreview() {
                       Enlarge Page
                     </button>
                     <a
-                      href="/samples/Sample_Advanced_English_Workbook.pdf"
+                      href="/pdf/samples/Sample_Advanced_English_Workbook.pdf"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn-ghost"
@@ -141,7 +141,7 @@ export function ProductPreview() {
             </p>
             <div className={styles.summaryActions}>
               <a
-                href="/samples/Sample_Basic_English_Workbook.pdf"
+                href="/pdf/samples/Sample_Basic_English_Workbook.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-outline"
