@@ -22,6 +22,35 @@ function encodeObjectPath(key: string) {
   return key.split('/').map(encodeURIComponent).join('/');
 }
 
+function getLocalPrivatePdfPath(key: string) {
+  const privateDir = path.resolve(
+    /*turbopackIgnore: true*/
+    process.env.PRIVATE_WORKBOOKS_DIR || path.join(process.cwd(), 'private', 'workbooks')
+  );
+  const filePath = path.resolve(privateDir, ...key.split('/'));
+  const relativePath = path.relative(privateDir, filePath);
+  if (
+    !relativePath ||
+    relativePath === '..' ||
+    relativePath.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativePath)
+  ) {
+    throw new Error('Invalid private PDF storage key.');
+  }
+  return filePath;
+}
+
+async function downloadLocalPrivatePdf(key: string) {
+  try {
+    return await fs.readFile(getLocalPrivatePdfPath(key));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      throw new PrivatePdfNotFoundError();
+    }
+    throw error;
+  }
+}
+
 export async function uploadPrivatePdf(key: string, bytes: Uint8Array) {
   const config = getSupabaseConfig();
   if (!config) return false;
@@ -55,25 +84,12 @@ export async function downloadPrivatePdf(key: string) {
       },
       cache: 'no-store',
     });
-    if (response.status === 404) throw new PrivatePdfNotFoundError();
-    if (!response.ok) {
+    if (response.status !== 404 && !response.ok) {
       console.error('Private PDF storage download failed:', response.status);
       throw new Error('Private PDF storage could not deliver the file.');
     }
-    return Buffer.from(await response.arrayBuffer());
+    if (response.ok) return Buffer.from(await response.arrayBuffer());
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Configure Supabase private storage for production PDF delivery.');
-  }
-
-  const privateDir = path.resolve(process.env.PRIVATE_WORKBOOKS_DIR || path.join(process.cwd(), 'private', 'workbooks'));
-  const filePath = path.resolve(privateDir, key);
-  if (!filePath.startsWith(`${privateDir}${path.sep}`)) throw new Error('Invalid private PDF storage key.');
-  try {
-    return await fs.readFile(filePath);
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') throw new PrivatePdfNotFoundError();
-    throw error;
-  }
+  return downloadLocalPrivatePdf(key);
 }

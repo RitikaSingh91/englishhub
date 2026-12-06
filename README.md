@@ -65,10 +65,9 @@ src/
     product.ts
     order.ts
 public/
-  pdf/
-    basic/basic-english.pdf     # Basic workbook PDF (public URL)
-    advance/advance-english.pdf # Advanced workbook PDF (public URL)
   samples/                      # Free sample PDFs and preview images
+private/
+  workbooks/pdf/                # Paid PDFs (served only after purchase verification)
 products.json                   # Product IDs, names, prices, availability, and PDF file paths
 prisma/
   schema.prisma                 # Complete 13+ table Neon PostgreSQL relational schema
@@ -91,9 +90,9 @@ For a new database, copy `.env.example` to `.env.local`, configure `DATABASE_URL
 
 ### PDF storage and visibility
 
-The current configured workbook PDFs are in `public/pdf/` as requested. The download API verifies the paid-order entitlement and streams the configured file; when Supabase private storage is configured, it tries that bucket first and falls back to the matching file under `public/` if the private object is missing. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only and never use a `NEXT_PUBLIC_` prefix.
+Paid workbook PDFs are stored outside `public/` under `private/workbooks/`, using the relative keys in `products.json`. The download API verifies the captured order entitlement before streaming a PDF. If Supabase private storage is configured, it is checked first; a missing object falls back to the bundled private file. Never put paid PDFs in `public/`, and keep `SUPABASE_SERVICE_ROLE_KEY` server-only.
 
-**Important:** any file in `public/` is also directly accessible by URL (for example, `/pdf/basic/basic-english.pdf`) without payment. The protected download API does not make a public-folder file private. For paid-only access, upload the PDFs to a private Supabase bucket using the same object paths and remove the public copies after verifying the private delivery works.
+The local private PDF files are included in the Next.js server traces for the download and payment-fulfillment routes. For deployment, either ship those traced files with the server functions or configure a private Supabase bucket with the same object keys. Do not configure `PRIVATE_WORKBOOKS_DIR` to an external path unless that path is provisioned in the production runtime.
 
 ### Current data-model limits
 
@@ -103,7 +102,7 @@ The existing Prisma schema does not record file page counts, refund transactions
 
 Use **Admin → My PDFs** for database-managed product records and private uploads. For the three configured storefront workbooks, edit `products.json`; its `active` flag controls whether a workbook is listed and purchasable, and its values override database product name, price, ID, and file keys. Product descriptions and editorial page content remain in the existing source catalog.
 
-To add a workbook, place the real PDF under `public/pdf/`, add a unique product object to `products.json` (including its existing database `slug`, `id`, INR `price`, exact `fileName`/`filePath`, and `active` flag), then reload the catalog. An active JSON product gets its minimal Prisma product row created automatically if it does not already exist. For a bundle, list each included PDF in `files`; each file is issued as its own download button.
+To add a workbook, place its PDF under `private/workbooks/` and add a unique product object to `products.json` (including its existing database `slug`, `id`, INR `price`, exact `fileName`/`filePath`, and `active` flag), then redeploy. `filePath` is a private storage key relative to `private/workbooks/`, not a public URL. An active JSON product gets its minimal Prisma product row created automatically if it does not already exist. For a bundle, list each included PDF in `files`; each file is issued as its own download button.
 1. **Brand & Contact Details:** Edit `src/data/site.ts`. To add Ritika's photo, save the image to `public/images/ritika.jpg` and set `creatorPhoto: '/images/ritika.jpg'`.
 2. **Blog Articles:** Add entries to `BLOG_POSTS` in `src/data/blog.ts`. New posts automatically appear on `/blog` and `/sitemap.xml`.
 3. **FAQs:** Edit `src/data/faq.ts`.
@@ -112,20 +111,19 @@ To add a workbook, place the real PDF under `public/pdf/`, add a unique product 
 
 ## Security & Digital PDF Delivery Setup
 
-Configured PDFs currently live under `public/pdf/` as requested. Those URLs are public and cannot be protected from direct access. The API still requires a valid expiring download token linked to a confirmed, captured order, and only serves file paths listed for a product in `products.json`.
+Paid PDFs must remain outside `public/`. The API requires a valid expiring download token linked to a confirmed, captured order, and only serves file paths listed for a product in `products.json`.
 
 1. **Place the workbook PDFs**
-   - Basic: `public/pdf/basic/basic-english.pdf`
-   - Advance: `public/pdf/advance/advance-english.pdf`
-   - Do not substitute sample PDFs for paid workbook files. The current files at these paths are copies of the existing full workbook PDFs.
+   - Basic: `private/workbooks/pdf/basic/basic-english.pdf`
+   - Advance: `private/workbooks/pdf/advance/advance-english.pdf`
+   - Do not substitute sample PDFs for paid workbook files.
 2. **Configure product data**
-   - Edit the root `products.json`; paths are relative to `public/` and are checked against the configured product's purchased files by the download API.
-3. **Optional private delivery**
-   - Configure a private Supabase bucket with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET`, then upload objects using the same `pdf/...` keys. Remove the public copies only after private delivery is verified. Public fallback is intentionally retained while files remain in `public/`.
+   - Edit the root `products.json`; `filePath` values are relative keys under `private/workbooks/` and are checked against the configured product's purchased files by the download API.
+3. **Optional private cloud delivery**
+   - Configure a private Supabase bucket with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET`, then upload objects using the same `pdf/...` keys. The server falls back to the bundled private files if a bucket object is missing.
 4. **Configure Razorpay in test mode**
-   - In the Razorpay Dashboard, create test keys and configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` as server environment variables. Do not use live keys until test payments have been reviewed and you explicitly approve switching.
-   - Set up a webhook at `https://YOUR-DOMAIN/api/webhooks/razorpay` with the same webhook secret in `RAZORPAY_WEBHOOK_SECRET`. Subscribe to `payment.captured`, `payment.failed`, `payment.authorized`, and `order.paid`.
-   - For local webhook testing, expose the local development server through a temporary HTTPS tunnel and configure that test URL in the Razorpay test dashboard. Never publish the webhook secret.
+   - Configure `NEXT_PUBLIC_RAZORPAY_KEY_ID` and server-only `RAZORPAY_SECRET_KEY_ID`. Test keys are recommended for development; live keys can create real charges, including from a local checkout.
+   - Webhooks are disabled. Fulfillment relies on the checkout callback, which verifies the signature and confirms the payment through Razorpay's API.
 5. **Configure confirmation email**
    - Configure `RESEND_API_KEY` and a verified sender in `EMAIL_FROM`. Successful payments are still recorded and fulfilled if email delivery is not configured, but the receipt/download email will not be sent.
 6. **Review and apply database migrations**
@@ -141,9 +139,8 @@ Copy `.env.example` to `.env.local` for local development and configure the same
 | Variable | Visibility | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Public | Canonical domain URL (used for SEO metadata, Open Graph, sitemap, robots.txt) |
-| `RAZORPAY_KEY_ID` | Public-capable | Razorpay test Key ID passed to Checkout from the server-created order response |
-| `RAZORPAY_KEY_SECRET` | **Secret** | Server-only key used to create/verify Razorpay orders and payments. Never prefix it with `NEXT_PUBLIC_`. |
-| `RAZORPAY_WEBHOOK_SECRET` | **Secret** | Used only on the server to verify `x-razorpay-signature` on webhooks |
+| `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Public | Razorpay Key ID passed to Checkout from the server-created order response |
+| `RAZORPAY_SECRET_KEY_ID` | **Secret** | Server-only API secret used to create/verify Razorpay orders and payments. Never prefix it with `NEXT_PUBLIC_`. |
 | `RESEND_API_KEY` | **Secret** | Server-only API key for payment confirmation and download-link emails |
 | `EMAIL_FROM` | Server | Verified Resend sender address |
 | `DATABASE_URL` | **Secret** | Neon PostgreSQL pooled connection string used by Prisma |
@@ -170,7 +167,7 @@ Open `http://localhost:3000`.
 
 1. Copy `.env.example` to `.env.local` and replace placeholders with Neon, Razorpay **test** keys, private storage, and Resend settings. Do not commit `.env.local`.
 2. Review and back up the target database, then apply the two additive migrations using `npm run db:deploy`. For a new empty database, use `npm run db:migrate` instead, then seed the admin/products as needed.
-3. Start the app with `npm run dev`. Ensure each active entry in `products.json` references an existing PDF under `public/` (or in the configured private bucket).
+3. Start the app with `npm run dev`. Ensure each active entry in `products.json` references an existing PDF under `private/workbooks/` (or in the configured private bucket).
 4. Complete a Razorpay test checkout. Verify that only a server-confirmed captured payment marks the order paid, the order-success page exposes downloads, and the customer receives expiring links by email.
 5. In Razorpay test mode, send/retry the configured webhook events and verify that duplicate events do not duplicate orders, entitlements, or receipts. Test failed/cancelled checkout and retry behavior too.
 6. Confirm the admin Sales Analytics/Orders pages show recorded test payments. Do not switch to live keys until you review these results and explicitly decide to go live.

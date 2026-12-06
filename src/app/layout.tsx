@@ -83,6 +83,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${lora.variable} ${plusJakarta.variable}`}
     >
       <body>

@@ -3,6 +3,7 @@ import { getWorkbookConfigBySlug, getWorkbookTitleForFile } from '@/data/product
 import { SITE_CONFIG, getSiteUrl } from '@/data/site';
 import { getPrisma } from '@/lib/db/prisma';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
+import { downloadConfiguredWorkbookPdf } from '@/lib/storage/workbook-pdfs';
 
 const escapeHtml = (value: string) => value
   .replaceAll('&', '&amp;')
@@ -94,6 +95,22 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
       `<li><a href="${getSiteUrl()}/api/downloads?token=${encodeURIComponent(token)}">Download ${escapeHtml(getWorkbookTitleForFile(download.downloadUrlKey))}</a></li>`
     ).join('');
     const customerName = escapeHtml(payment.order.customerName || 'Learner');
+
+    const uniqueDownloads = new Map(
+      grants.map(({ download }) => [download.downloadUrlKey, download])
+    );
+    const attachments = [];
+    for (const download of uniqueDownloads.values()) {
+      const fileBytes = await downloadConfiguredWorkbookPdf(download.downloadUrlKey);
+      const fileName =
+        download.downloadUrlKey.split('/').pop() ?? 'englishhub-workbook.pdf';
+      attachments.push({
+        filename: fileName,
+        content: fileBytes.toString('base64'),
+        contentType: 'application/pdf',
+      });
+    }
+
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -105,6 +122,7 @@ export async function sendPaymentConfirmationEmail(gatewayOrderId: string): Prom
         to: [payment.order.customerEmail],
         subject: `Your ${SITE_CONFIG.brandName} PDF purchase is confirmed`,
         html: `<p>Hi ${customerName},</p><p>Your payment for order ${escapeHtml(payment.order.orderNumber)} has been confirmed.</p><ul>${productLines}</ul><p>Total paid: ₹${Number(payment.order.totalAmount).toLocaleString('en-IN')}</p><p>Your secure PDF download link${grants.length > 1 ? 's' : ''} (valid for 10 minutes):</p><ul>${downloadLinks}</ul><p>If a link expires, visit <a href="${getSiteUrl()}/order-recovery">Order Recovery</a> to request fresh links.</p><p>Thank you,<br />${SITE_CONFIG.brandName}</p>`,
+        attachments,
       }),
       cache: 'no-store',
     });

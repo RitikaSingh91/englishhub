@@ -19,10 +19,6 @@ function getRazorpayKeySecret(): string {
   );
 }
 
-export function isRazorpayTestMode(): boolean {
-  return getRazorpayPublicKeyId().startsWith('rzp_test_');
-}
-
 export function getRazorpayClient(): Razorpay {
   if (cachedRazorpay) {
     return cachedRazorpay;
@@ -76,19 +72,3 @@ export function verifyRazorpayPaymentSignature(params: {
   return timingSafeHexEquals(expected, params.signature);
 }
 
-export function verifyRazorpayWebhookSignature(
-  rawBody: string,
-  signature: string
-): boolean {
-  const webhookSecret = getRazorpayKeySecret();
-  if (!webhookSecret || !signature) {
-    return false;
-  }
-
-  const expected = crypto
-    .createHmac('sha256', webhookSecret)
-    .update(rawBody)
-    .digest('hex');
-
-  return timingSafeHexEquals(expected, signature);
-}

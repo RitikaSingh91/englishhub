@@ -19,16 +19,15 @@ This document explains how to create, configure, migrate, seed, test, deploy, an
 
 ## 2. Environment Variables (`.env.local`)
 
-Copy `.env.example` to `.env.local` and fill in your real values (never commit `.env.local`; use `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, keep the secret server-side, and never prefix the secret with `NEXT_PUBLIC_`):
+Copy `.env.example` to `.env.local` and fill in your real values (never commit `.env.local`; keep `RAZORPAY_SECRET_KEY_ID` server-side and never prefix it with `NEXT_PUBLIC_`):
 
 ```env
 DATABASE_URL="postgresql://USER:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/englishhub?sslmode=require"
 DIRECT_URL="postgresql://USER:PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/englishhub?sslmode=require"
 AUTH_SECRET="generate-with-openssl-rand-hex-32"
 DOWNLOAD_TOKEN_SECRET="generate-with-openssl-rand-hex-32"
-RAZORPAY_KEY_ID="rzp_test_xxxxxxxx"
-RAZORPAY_KEY_SECRET="your-razorpay-secret"
-RAZORPAY_WEBHOOK_SECRET="your-razorpay-webhook-secret"
+NEXT_PUBLIC_RAZORPAY_KEY_ID="rzp_test_xxxxxxxx"
+RAZORPAY_SECRET_KEY_ID="your-razorpay-secret"
 RESEND_API_KEY="re_xxxxxxxx"
 EMAIL_FROM="orders@englishhub.in"
 PRIVATE_WORKBOOKS_DIR="private/workbooks"
@@ -78,7 +77,7 @@ npm run db:migrate -- --name describe_your_change
    - Verifies `razorpay_order_id|razorpay_payment_id` HMAC-SHA256 using `crypto.timingSafeEqual`.
    - Fetches the payment from Razorpay's API to verify `amount`, `currency`, `order_id`, and `status`.
    - Calls `fulfillPaidOrderIdempotently(...)` inside a database transaction to update `payments` (`CAPTURED`), `orders` (`CONFIRMED`), and provision `digital_downloads`.
-4. `POST /api/webhooks/razorpay` verifies `x-razorpay-signature` and deduplicates via `webhook_events.event_id` so delayed or duplicate callbacks never create duplicate entitlements.
+4. Webhook processing is disabled. Payment fulfillment uses the verified checkout callback and Razorpay API confirmation; no webhook secret is required.
 
 ---
 
@@ -92,7 +91,7 @@ npm run db:migrate -- --name describe_your_change
 
 ## 7. Deploying to Netlify
 
-1. Add all variables from `.env.example` into **Netlify → Site configuration → Environment variables** (keep `DATABASE_URL`, `DIRECT_URL`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `AUTH_SECRET`, `DOWNLOAD_TOKEN_SECRET`, and `RESEND_API_KEY` secret).
+1. Add all required variables from `.env.example` into **Netlify → Site configuration → Environment variables** (keep `DATABASE_URL`, `DIRECT_URL`, `RAZORPAY_SECRET_KEY_ID`, `AUTH_SECRET`, `DOWNLOAD_TOKEN_SECRET`, and `RESEND_API_KEY` secret).
 2. `package.json` runs `prisma generate && next build` automatically during Netlify builds.
 3. Run `npm run db:deploy` against production Neon before promoting a release with schema changes.
 
