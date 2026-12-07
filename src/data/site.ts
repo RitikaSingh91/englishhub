@@ -27,10 +27,28 @@ export const SITE_CONFIG = {
   signedUrlExpirySeconds: 600,
 } as const;
 
+function isLoopbackSiteUrl(value: string): boolean {
+  const absoluteUrl = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  const hostname = new URL(absoluteUrl).hostname.toLowerCase();
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+}
+
 export function getSiteUrl(): string {
+  const vercelUrl =
+    process.env.VERCEL_ENV === 'production'
+      ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+      : process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const configuredPublicUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const useConfiguredPublicUrl =
+    configuredPublicUrl &&
+    !(process.env.VERCEL_URL && isLoopbackSiteUrl(configuredPublicUrl));
   const configured =
-    process.env.NEXT_PUBLIC_SITE_URL ||
+    (useConfiguredPublicUrl ? configuredPublicUrl : undefined) ||
+    vercelUrl ||
     process.env.URL ||
     'https://englishhub.netlify.app';
-  return configured.replace(/\/+$/, '');
+  const absoluteUrl = /^https?:\/\//i.test(configured)
+    ? configured
+    : `https://${configured}`;
+  return absoluteUrl.replace(/\/+$/, '');
 }

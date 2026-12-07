@@ -156,7 +156,7 @@ Configure local values in `.env.local` and production values in the deployment p
 
 | Variable | Visibility | Purpose |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | Public | Canonical domain URL (used for SEO metadata, Open Graph, sitemap, robots.txt) |
+| `NEXT_PUBLIC_SITE_URL` | Public | Optional canonical domain URL (used for SEO metadata, Open Graph, sitemap, robots.txt). On Vercel, enable System Environment Variables; production uses `VERCEL_PROJECT_PRODUCTION_URL`, previews use `VERCEL_URL`, and a localhost value is ignored. |
 | `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Public | Razorpay Key ID passed to Checkout from the server-created order response |
 | `RAZORPAY_SECRET_KEY_ID` | **Secret** | Server-only API secret used to create/verify Razorpay orders and payments. Never prefix it with `NEXT_PUBLIC_`. |
 | `RESEND_API_KEY` | **Secret** | Server-only API key for payment confirmation and download-link emails |

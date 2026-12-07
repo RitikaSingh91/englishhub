@@ -44,7 +44,7 @@ const plusJakarta = localFont({
 });
 
 const siteUrl = getSiteUrl();
-const ogImageUrl = new URL('/images/englishhub-og.png', `${siteUrl}/`).toString();
+const ogImageUrl = new URL('/opengraph.png', `${siteUrl}/`).toString();
 const pageTitle = 'EnglishHub | Learn English with Confidence';
 const pageDescription =
   'Explore practical English learning workbooks, grammar resources and digital learning materials designed to improve your English skills.';
