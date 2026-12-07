@@ -69,7 +69,7 @@ export default async function HomePage() {
             title="Choose Your English Workbook"
             subtitle="Clear pricing in INR with instant electronic PDF delivery. Choose an individual level or get both workbooks together in the bundle."
           />
-          <ProductGrid products={products} showLevelSections />
+          <ProductGrid products={products} />
         </div>
       </section>
 

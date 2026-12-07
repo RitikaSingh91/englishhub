@@ -12,6 +12,12 @@
   line-height: 1.1;
 }
 
+.original {
+  color: var(--color-ink-muted);
+  font-size: 0.95rem;
+  text-decoration: line-through;
+}
+
 .md .current {
   font-size: 1.75rem;
 }

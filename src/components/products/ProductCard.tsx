@@ -44,7 +44,12 @@ export function ProductCard({ product, onPreviewSample }: ProductCardProps) {
         <p className={styles.description}>{product.shortDescription}</p>
 
         <div className={styles.priceRow}>
-          <ProductPrice priceInr={product.priceInr} isBundle={product.isBundle} comparisonPriceInr={product.comparisonPriceInr} />
+          <ProductPrice
+            priceInr={product.priceInr}
+            isBundle={product.isBundle}
+            comparisonPriceInr={product.comparisonPriceInr}
+            showComparisonPrice
+          />
         </div>
 
         <div className={styles.actions}>
