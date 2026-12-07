@@ -1,4 +1,4 @@
-import { ProductType, SkillLevel } from '@prisma/client';
+import { ProductStatus, ProductType, SkillLevel } from '@prisma/client';
 import { unstable_cache } from 'next/cache';
 import {
   getAllProducts,
@@ -6,6 +6,7 @@ import {
 } from '@/data/products';
 import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import type { Product, ProductSlug } from '@/types/product';
+import { areBundleComponentsPublished } from './lifecycle';
 
 function mapSkillLevel(level: SkillLevel): Product['level'] {
   if (level === SkillLevel.BASIC) return 'Basic';
@@ -29,7 +30,15 @@ function mapProduct(row: {
   currency: string;
   productImage: string | null;
   pdfFileKey: string;
-  bundleComponents?: { product: { id: string; slug: string; productName: string; pdfFileKey: string } }[];
+  bundleComponents?: {
+    product: {
+      id: string;
+      slug: string;
+      productName: string;
+      pdfFileKey: string;
+      status: ProductStatus;
+    };
+  }[];
 }, fallback?: Product): Product {
   const slug = row.slug as ProductSlug;
   const isBundle = row.productType === ProductType.BUNDLE_PDF;
@@ -115,29 +124,44 @@ function mapProduct(row: {
 const getCachedPublishedProducts = unstable_cache(
   async (): Promise<Product[]> => {
     const records = await getPrisma().product.findMany({
-      where: { isActive: true },
+      where: { status: ProductStatus.PUBLISHED },
       orderBy: { createdAt: 'asc' },
       include: { bundleComponents: { include: { product: true } } },
     });
-    return records.map((record) =>
-      mapProduct(record, PRODUCTS.find((product) => product.slug === record.slug))
-    );
+    return records
+      .filter((record) =>
+        record.productType !== ProductType.BUNDLE_PDF ||
+        areBundleComponentsPublished(
+          record.bundleComponents.map(({ product }) => product.status)
+        )
+      )
+      .map((record) =>
+        mapProduct(record, PRODUCTS.find((product) => product.slug === record.slug))
+      );
   },
-  ['published-products-v1'],
+  ['published-products-v2'],
   { revalidate: 300, tags: ['published-products'] }
 );
 
 const getCachedPublishedProductBySlug = unstable_cache(
   async (slug: string): Promise<Product | undefined> => {
     const record = await getPrisma().product.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, status: ProductStatus.PUBLISHED },
       include: { bundleComponents: { include: { product: true } } },
     });
+    if (
+      record?.productType === ProductType.BUNDLE_PDF &&
+      !areBundleComponentsPublished(
+        record.bundleComponents.map(({ product }) => product.status)
+      )
+    ) {
+      return undefined;
+    }
     return record
       ? mapProduct(record, PRODUCTS.find((product) => product.slug === record.slug))
       : undefined;
   },
-  ['published-product-by-slug-v1'],
+  ['published-product-by-slug-v2'],
   { revalidate: 300, tags: ['published-products'] }
 );
 
@@ -159,13 +183,20 @@ export async function getPublishedProductsForCheckout(slugs: string[]): Promise<
   if (!uniqueSlugs.length) return [];
 
   const records = await getPrisma().product.findMany({
-    where: { slug: { in: uniqueSlugs }, isActive: true },
+    where: { slug: { in: uniqueSlugs }, status: ProductStatus.PUBLISHED },
     orderBy: { createdAt: 'asc' },
     include: { bundleComponents: { include: { product: true } } },
   });
-  return records.map((record) =>
-    mapProduct(record, PRODUCTS.find((product) => product.slug === record.slug))
-  );
+  return records
+    .filter((record) =>
+      record.productType !== ProductType.BUNDLE_PDF ||
+      areBundleComponentsPublished(
+        record.bundleComponents.map(({ product }) => product.status)
+      )
+    )
+    .map((record) =>
+      mapProduct(record, PRODUCTS.find((product) => product.slug === record.slug))
+    );
 }
 
 export async function getPublishedProductBySlug(slug: string): Promise<Product | undefined> {

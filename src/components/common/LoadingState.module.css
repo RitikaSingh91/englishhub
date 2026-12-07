@@ -83,6 +83,12 @@
   min-height: 4.5rem;
 }
 
+@media (max-width: 1024px) {
+  .catalog .skeletons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -97,10 +103,15 @@
 
 @media (max-width: 700px) {
   .skeletons,
-  .catalog .skeletons,
   .detail .skeletons,
   .admin .skeletons,
   .metrics .skeletons {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .catalog .skeletons {
     grid-template-columns: 1fr;
   }
 }

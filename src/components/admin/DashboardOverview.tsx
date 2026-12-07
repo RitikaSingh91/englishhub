@@ -26,7 +26,7 @@ type DashboardData = {
     slug: string;
     category: string;
     price: string;
-    isActive: boolean;
+    status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
     createdAt: string;
   }[];
 };
@@ -62,7 +62,7 @@ export function DashboardOverview() {
   }, []);
 
   const cards = data ? [
-    { label: 'Total PDFs', value: data.metrics.activeProducts, icon: 'PDF', tone: 'rose' },
+    { label: 'Published PDFs', value: data.metrics.activeProducts, icon: 'PDF', tone: 'rose' },
     { label: 'Total Sales', value: data.metrics.orders, icon: '↗', tone: 'blue' },
     { label: 'Total Revenue', value: currency(data.metrics.revenue), icon: '₹', tone: 'gold' },
     { label: 'Total Customers', value: data.metrics.customers, icon: '♡', tone: 'green' },
@@ -123,7 +123,7 @@ export function DashboardOverview() {
                 <strong>{product.productName}</strong>
                 <small>{product.category} · ₹{Number(product.price).toLocaleString('en-IN')}</small>
               </div>
-              <span className={`admin-status ${product.isActive ? '' : 'draft'}`}>{product.isActive ? 'Published' : 'Draft'}</span>
+              <span className={`admin-status ${product.status.toLowerCase()}`}>{product.status === 'PUBLISHED' ? 'Published' : product.status === 'ARCHIVED' ? 'Archived' : 'Draft'}</span>
             </article>)}
             {data.recentProducts.length === 0 ? <p className="admin-empty">Upload your first PDF to get started.</p> : null}
           </div>

@@ -8,6 +8,7 @@ import {
   AdminRole,
   DiscountType,
   PrismaClient,
+  ProductStatus,
   ProductType,
   SkillLevel,
 } from '@prisma/client';
@@ -57,7 +58,7 @@ async function main() {
       currency: basicConfig.currency,
       productImage: '/pdf/samples/sample-basic.jpg',
       pdfFileKey: PRIVATE_PDF_KEYS.basic,
-      isActive: true,
+      status: ProductStatus.PUBLISHED,
     },
   });
 
@@ -75,7 +76,7 @@ async function main() {
       currency: advancedConfig.currency,
       productImage: '/pdf/samples/sample-advanced.jpg',
       pdfFileKey: PRIVATE_PDF_KEYS.adv,
-      isActive: true,
+      status: ProductStatus.PUBLISHED,
     },
   });
 
@@ -93,7 +94,7 @@ async function main() {
       currency: bundleConfig.currency,
       productImage: '/pdf/samples/sample-basic.jpg',
       pdfFileKey: PRIVATE_PDF_KEYS.bundle,
-      isActive: true,
+      status: ProductStatus.PUBLISHED,
     },
   });
 

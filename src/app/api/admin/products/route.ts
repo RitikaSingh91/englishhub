@@ -1,7 +1,8 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, ProductStatus } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/admin';
 import { getPrisma } from '@/lib/db/prisma';
+import { canManageProductLifecycle } from '@/lib/products/lifecycle';
 import {
   PUBLISHABLE_LEARNING_LEVELS,
   isUploadedPrivatePdfKeyForLevel,
@@ -16,18 +17,26 @@ import {
 } from '@/lib/storage/workbook-pdfs';
 
 export async function GET() {
-  if (!await requireAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const prisma = getPrisma();
     const products = await prisma.product.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        _count: { select: { orderItems: true, digitalDownloads: true } },
+        _count: {
+          select: {
+            orderItems: true,
+            digitalDownloads: true,
+            bundleComponents: true,
+            includedInBundle: true,
+          },
+        },
         bundleComponents: { select: { productId: true, product: { select: { productName: true } } } },
       },
     });
     return NextResponse.json(
-      { products },
+      { products, canManageLifecycle: canManageProductLifecycle(admin.role) },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   } catch (error) {
@@ -37,7 +46,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!await requireAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -83,8 +93,15 @@ export async function POST(request: Request) {
     if (productType !== 'BUNDLE_PDF' && componentIds.length) {
       return NextResponse.json({ error: 'Only bundles can include other products.' }, { status: 400 });
     }
-    if (raw.isActive !== undefined && typeof raw.isActive !== 'boolean') {
-      return NextResponse.json({ error: 'Publication status must be a boolean.' }, { status: 400 });
+    const status = raw.status === undefined ? ProductStatus.DRAFT : raw.status;
+    if (status !== ProductStatus.DRAFT && status !== ProductStatus.PUBLISHED) {
+      return NextResponse.json({ error: 'New products must be saved as a draft or published.' }, { status: 400 });
+    }
+    if (status === ProductStatus.PUBLISHED && !canManageProductLifecycle(admin.role)) {
+      return NextResponse.json({ error: 'You do not have permission to publish products.' }, { status: 403 });
+    }
+    if (raw.isActive !== undefined) {
+      return NextResponse.json({ error: 'Use the product status field to set publication state.' }, { status: 400 });
     }
 
     const prisma = getPrisma();
@@ -106,7 +123,9 @@ export async function POST(request: Request) {
       throw error;
     }
     if (componentIds.length) {
-      const available = await prisma.product.count({ where: { id: { in: componentIds }, isActive: true } });
+      const available = await prisma.product.count({
+        where: { id: { in: componentIds }, status: ProductStatus.PUBLISHED },
+      });
       if (available !== componentIds.length) return NextResponse.json({ error: 'One or more selected bundle products are unavailable.' }, { status: 400 });
     }
 
@@ -121,7 +140,7 @@ export async function POST(request: Request) {
       originalPrice,
       productImage: typeof raw.productImage === 'string' && raw.productImage.trim() ? raw.productImage.trim() : null,
       pdfFileKey,
-      isActive: raw.isActive !== false,
+      status,
       ...(componentIds.length ? {
         bundleComponents: {
           create: componentIds.map((productId: string) => ({ product: { connect: { id: productId } } })),

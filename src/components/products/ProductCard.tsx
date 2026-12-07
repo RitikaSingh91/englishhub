@@ -26,7 +26,15 @@ export function ProductCard({ product, onPreviewSample }: ProductCardProps) {
           </span>
         ) : null}
         {product.coverImageUrl ? (
-          <Image className={styles.productCoverImage} src={product.coverImageUrl} alt={`${product.title} cover`} width={400} height={500} unoptimized />
+          <Image
+            className={styles.productCoverImage}
+            src={product.coverImageUrl}
+            alt={`${product.title} cover`}
+            width={400}
+            height={500}
+            sizes="(max-width: 600px) calc(100vw - 2.5rem), (max-width: 1024px) 50vw, 33vw"
+            unoptimized={!product.coverImageUrl.startsWith('/') || product.coverImageUrl.startsWith('//')}
+          />
         ) : <WorkbookCover variant={product.coverAccent} size="sm" />}
       </div>
 

@@ -1,10 +1,9 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, ProductStatus } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/admin';
 import { getPrisma } from '@/lib/db/prisma';
 import {
   isUploadedPrivatePdfKeyForLevel,
-  isPrivatePdfKeyForLevel,
   normalizeLearningLevel,
   isValidPrivatePdfKey,
 } from '@/lib/products/learning-level';
@@ -72,10 +71,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         skillLevel: true,
         productType: true,
         pdfFileKey: true,
-        isActive: true,
       },
     });
     if (!currentProduct) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    if (raw.status !== undefined || raw.isActive !== undefined) {
+      return NextResponse.json({ error: 'Use the product status controls to change publication state.' }, { status: 400 });
+    }
     const data: Record<string, unknown> = {};
     if (raw.productName !== undefined) {
       if (typeof raw.productName !== 'string' || !raw.productName.trim() || raw.productName.trim().length > 180) {
@@ -136,14 +137,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const currentLevel = normalizeLearningLevel(currentProduct.skillLevel);
     const pdfFileKey = typeof raw.pdfFileKey === 'string' ? raw.pdfFileKey : currentProduct.pdfFileKey;
     const pdfFileChanged = pdfFileKey !== currentProduct.pdfFileKey;
-    if (
-      raw.isActive === true &&
-      !currentProduct.isActive &&
-      productType === 'WORKBOOK_PDF' &&
-      !isPrivatePdfKeyForLevel(pdfFileKey, skillLevel)
-    ) {
-      return NextResponse.json({ error: 'Upload a PDF in the selected private category before publishing.' }, { status: 400 });
-    }
     if (skillLevel !== currentLevel && !pdfFileChanged) {
       return NextResponse.json({ error: 'Upload the PDF again when changing its learning level so it is stored in the matching folder.' }, { status: 400 });
     }
@@ -170,10 +163,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       data.pdfFileKey = pdfFileKey;
     }
-    if (raw.isActive !== undefined) {
-      if (typeof raw.isActive !== 'boolean') return NextResponse.json({ error: 'Publication status must be a boolean.' }, { status: 400 });
-      data.isActive = raw.isActive;
-    }
     if (raw.productType !== undefined) data.productType = productType;
     if (raw.skillLevel !== undefined || currentLevel !== skillLevel) data.skillLevel = skillLevel;
     if (Array.isArray(raw.bundleProductIds)) {
@@ -181,7 +170,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const componentIds = Array.from(new Set(rawComponentIds.filter((productId): productId is string => typeof productId === 'string')));
       if (componentIds.includes(id)) return NextResponse.json({ error: 'A bundle cannot include itself.' }, { status: 400 });
       if (componentIds.length) {
-        const available = await prisma.product.count({ where: { id: { in: componentIds }, isActive: true } });
+        const available = await prisma.product.count({
+          where: { id: { in: componentIds }, status: ProductStatus.PUBLISHED },
+        });
         if (available !== componentIds.length) return NextResponse.json({ error: 'One or more selected bundle products are unavailable.' }, { status: 400 });
       }
       const product = await prisma.$transaction(async (tx) => {
@@ -230,7 +221,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         currency: product.currency,
         productImage: product.productImage,
         pdfFileKey: product.pdfFileKey,
-        isActive: false,
+        status: ProductStatus.DRAFT,
         ...(product.productType === 'BUNDLE_PDF' ? {
           bundleComponents: {
             create: (await prisma.productBundleItem.findMany({ where: { bundleId: id }, select: { productId: true } }))
@@ -257,7 +248,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     });
     if (!product) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     if (Object.values(product._count).some((count) => count > 0)) {
-      return NextResponse.json({ error: 'This product has purchase or bundle history. Archive it instead to preserve customer access.' }, { status: 409 });
+      return NextResponse.json({ error: 'This product has purchase or bundle history and cannot be permanently deleted. Unpublish it instead to remove it from the website while preserving customer access.' }, { status: 409 });
     }
     await prisma.product.delete({ where: { id } });
     revalidateProductPages(product.slug);

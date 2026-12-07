@@ -53,7 +53,6 @@ body:has(.admin-shell)>main{display:contents}
 .admin-success-message{padding:10px 12px;border:1px solid #b7ccb9;border-radius:8px;background:#e3ebe1;color:#1f6d4c}
 .admin-product-cover{width:42px;height:52px;object-fit:cover;border-radius:6px}
 .admin-cover-placeholder{width:42px;height:52px;display:grid;place-items:center;border-radius:6px;background:#f4e6e6;color:#762c3d;font-size:.7rem;font-weight:900}
-.admin-product-actions{flex-wrap:wrap;min-width:230px}
 .admin-action-link,.admin-secondary-button{border:1px solid #e4d8d5;border-radius:7px;background:#fff;color:#762c3d;padding:6px 8px;font:inherit;font-size:.75rem;font-weight:700;text-decoration:none;cursor:pointer}
 .admin-action-link:hover,.admin-secondary-button:hover{background:#f8f1ef}
 .admin-toolbar select{flex:0 0 auto}
@@ -143,6 +142,7 @@ body:has(.loginPage)>header,body:has(.loginPage)>footer{display:none}
 .admin-recent-product-info small{color:#828178;font-size:.72rem}
 .admin-status{display:inline-flex;align-items:center;white-space:nowrap;padding:4px 8px;border-radius:999px;background:#eaf2eb;color:#4f7959;font-size:.67rem;font-weight:750}
 .admin-status.draft{background:#f2f0eb;color:#78766c}
+.admin-status.archived{background:#f8e9e6;color:#8e4352}
 .admin-empty{padding:30px 12px;color:#85847b;font-size:.85rem}
 .admin-success-message,.admin-error{margin:0 0 15px;padding:11px 14px;border-radius:9px;font-size:.84rem}
 .admin-success-message{border:1px solid #cfe0d0;background:#f0f7f0;color:#32673d}
@@ -153,14 +153,26 @@ body:has(.loginPage)>header,body:has(.loginPage)>footer{display:none}
 .admin-product-toolbar input{min-width:210px;flex:1}
 .admin-clear-filters{border:0;background:transparent;color:#762c3d;padding:8px 10px;white-space:nowrap}
 .admin-clear-filters:hover{text-decoration:underline}
-.admin-product-table{min-width:800px}
+.admin-product-status-filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.admin-product-status-filter{display:inline-flex;align-items:center;gap:8px;border:1px solid #e7e5dd;border-radius:999px;background:#fff;color:#5e5552;padding:7px 11px;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}
+.admin-product-status-filter:hover,.admin-product-status-filter.is-selected{border-color:#8e4352;background:#fbf2f0;color:#762c3d}
+.admin-product-status-filter span{min-width:20px;border-radius:999px;background:#f2efeb;padding:2px 6px;text-align:center;font-size:.68rem}
+.admin-product-status-filter.is-selected span{background:#f0dfdc;color:#762c3d}
+.admin-product-table{min-width:980px}
 .admin-product-table td:first-child{max-width:255px}
 .admin-product-table td:first-child strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .admin-original-price{display:block;margin-top:2px;color:#8d8b83;text-decoration:line-through}
-.admin-product-actions{min-width:0;flex-wrap:nowrap;gap:6px}
+.admin-product-actions{min-width:270px;flex-wrap:nowrap;align-items:center;gap:5px}
+.admin-product-actions .admin-action-link,.admin-product-actions .admin-lifecycle-button,.admin-product-actions .admin-danger{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:32px;padding:6px 8px;white-space:nowrap}
 .admin-action-link,.admin-secondary-button{border:1px solid #e7e5dd;border-radius:7px;background:#fff;color:#6b392f;padding:7px 9px;font-size:.73rem}
 .admin-action-link:hover,.admin-secondary-button:hover{background:#f8f3f0}
 .admin-danger{border-radius:7px;padding:7px 9px;font-size:.73rem}
+.admin-lifecycle-button{border:1px solid #e7e5dd;border-radius:7px;background:#fff;color:#6b392f;padding:7px 9px;font:inherit;font-size:.73rem;font-weight:700;white-space:nowrap;cursor:pointer}
+.admin-lifecycle-button.is-positive{border-color:#cfe0d0;background:#f0f7f0;color:#32673d}
+.admin-lifecycle-button.is-neutral{border-color:#e7e5dd;background:#fff;color:#6b625e}
+.admin-lifecycle-button.is-warning{border-color:#ead0c8;background:#fbefec;color:#8e4352}
+.admin-lifecycle-button:hover:not(:disabled){filter:brightness(.97)}
+.admin-lifecycle-button:disabled{opacity:.55;cursor:not-allowed}
 .admin-pagination{padding-top:15px;color:#828178;font-size:.78rem}
 .admin-pagination button{border-color:#e7e5dd;color:#762c3d}
 .admin-editor-panel{max-width:930px;margin:0 0 18px}
@@ -235,6 +247,8 @@ body:has(.loginPage)>header,body:has(.loginPage)>footer{display:none}
   .admin-product-toolbar>*{min-width:calc(50% - 5px)!important;flex:1}
   .admin-product-toolbar input{min-width:100%!important}
   .admin-product-toolbar .admin-clear-filters{min-width:auto!important;flex:0 0 auto}
+  .admin-product-status-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-product-status-filter{justify-content:space-between}
   .admin-form{grid-template-columns:1fr}
   .admin-form .full,.admin-form-divider{grid-column:auto}
   .admin-price-fields{grid-template-columns:1fr 1fr}

@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
-import { OrderStatus, PaymentGateway, PaymentStatus } from '@prisma/client';
+import {
+  OrderStatus,
+  PaymentGateway,
+  PaymentStatus,
+  ProductStatus,
+  ProductType,
+} from '@prisma/client';
 import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getPublishedProductsForCheckout } from '@/lib/products/catalog';
+import { areBundleComponentsPublished } from '@/lib/products/lifecycle';
 import { generateOrderNumber } from '@/lib/orders/fulfillment';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
 import {
@@ -12,6 +19,8 @@ import {
   validateAndResolveCheckoutItems,
   validateCustomerDetails,
 } from '@/lib/validation/order';
+
+class UnavailableCheckoutProductError extends Error {}
 
 function getSafeErrorMessage(error: unknown): string {
   let message = error instanceof Error ? error.message : 'Unknown error';
@@ -149,14 +158,32 @@ export async function POST(request: Request) {
 
     await prisma.$transaction(async (tx) => {
       const databaseProducts = await tx.product.findMany({
-        where: { slug: { in: resolvedItems.map((item) => item.product.slug) } },
-        select: { id: true, slug: true },
+        where: {
+          slug: { in: resolvedItems.map((item) => item.product.slug) },
+          status: ProductStatus.PUBLISHED,
+        },
+        select: {
+          id: true,
+          slug: true,
+          productType: true,
+          bundleComponents: {
+            select: { product: { select: { status: true } } },
+          },
+        },
       });
+      const availableProducts = databaseProducts.filter((product) =>
+        product.productType !== ProductType.BUNDLE_PDF ||
+        areBundleComponentsPublished(
+          product.bundleComponents.map(({ product: component }) => component.status)
+        )
+      );
       const dbProducts = new Map(
-        databaseProducts.map((product) => [product.slug, product.id])
+        availableProducts.map((product) => [product.slug, product.id])
       );
       if (resolvedItems.some((item) => !dbProducts.has(item.product.slug))) {
-        throw new Error('Configured products are missing their database records.');
+        throw new UnavailableCheckoutProductError(
+          'One or more workbooks are no longer available. Refresh your cart.'
+        );
       }
 
       const order = await tx.order.create({
@@ -217,6 +244,9 @@ export async function POST(request: Request) {
       customer,
     });
   } catch (error) {
+    if (error instanceof UnavailableCheckoutProductError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     const safeMessage = getSafeErrorMessage(error);
     console.error('Checkout creation error:', safeMessage);
     return NextResponse.json(

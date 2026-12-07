@@ -27,6 +27,12 @@ enum ProductType {
   BUNDLE_PDF
 }
 
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 enum SkillLevel {
   BASIC_TO_INTERMEDIATE
   INTERMEDIATE_TO_ADVANCED
@@ -212,7 +218,8 @@ model Product {
   currency     String      @default("INR") @db.VarChar(3)
   productImage String?     @map("product_image") @db.Text
   pdfFileKey   String      @map("pdf_file_key") @db.VarChar(255)
-  isActive     Boolean     @default(true) @map("is_active")
+  status       ProductStatus  @default(DRAFT)
+  archivedFromStatus ProductStatus? @map("archived_from_status")
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -222,7 +229,7 @@ model Product {
   bundleComponents ProductBundleItem[] @relation("BundleParent")
   includedInBundle ProductBundleItem[] @relation("BundleChild")
 
-  @@index([isActive, productType])
+  @@index([status, productType])
   @@map("products")
 }
 

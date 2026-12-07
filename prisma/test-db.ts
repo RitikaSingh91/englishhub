@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config();
 import { PrismaNeon } from '@prisma/adapter-neon';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, ProductStatus } from '@prisma/client';
 
 const connectionString = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
 
@@ -20,7 +20,7 @@ async function runDatabaseChecks() {
   console.log('1. Database connectivity: OK');
 
   const products = await prisma.product.findMany({
-    where: { isActive: true },
+    where: { status: ProductStatus.PUBLISHED },
     include: {
       bundleComponents: {
         include: { product: true },

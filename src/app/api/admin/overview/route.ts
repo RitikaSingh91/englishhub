@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { PaymentStatus } from '@prisma/client';
+import { PaymentStatus, ProductStatus } from '@prisma/client';
 import { requireAdmin } from '@/lib/auth/admin';
 import { getPrisma } from '@/lib/db/prisma';
 
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
       prisma.order.aggregate({ where: { ...paid, createdAt: { gte: startOfMonth(now) } }, _sum: { totalAmount: true } }),
       prisma.order.count({ where: paid }),
       prisma.order.groupBy({ by: ['customerEmail'], where: paid }),
-      prisma.product.count({ where: { isActive: true } }),
+      prisma.product.count({ where: { status: ProductStatus.PUBLISHED } }),
       prisma.digitalDownload.aggregate({ _sum: { downloadCount: true } }),
       prisma.order.count({ where: { orderStatus: 'PENDING' } }),
       prisma.payment.count({ where: { paymentStatus: { in: [PaymentStatus.PENDING, PaymentStatus.AUTHORIZED] } } }),
@@ -117,7 +117,7 @@ export async function GET(request: Request) {
       prisma.product.findMany({
         orderBy: { createdAt: 'desc' },
         take: 4,
-        select: { id: true, productName: true, slug: true, category: true, price: true, isActive: true, createdAt: true },
+        select: { id: true, productName: true, slug: true, category: true, price: true, status: true, createdAt: true },
       }),
       prisma.order.groupBy({ by: ['customerEmail'], where: { ...paid, createdAt: { gte: start, lt: end } } }),
     ]);

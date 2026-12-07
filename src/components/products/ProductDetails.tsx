@@ -65,7 +65,15 @@ export function ProductDetails({
               </span>
             ) : null}
             {product.coverImageUrl ? (
-              <Image className={styles.productCoverImage} src={product.coverImageUrl} alt={`${product.title} cover`} width={600} height={800} unoptimized />
+              <Image
+                className={styles.productCoverImage}
+                src={product.coverImageUrl}
+                alt={`${product.title} cover`}
+                width={600}
+                height={800}
+                sizes="(max-width: 879px) calc(100vw - 2.5rem), 40vw"
+                unoptimized={!product.coverImageUrl.startsWith('/') || product.coverImageUrl.startsWith('//')}
+              />
             ) : <WorkbookCover variant={product.coverAccent} size="lg" />}
           </div>
 

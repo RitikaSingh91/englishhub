@@ -30,14 +30,14 @@
   flex-shrink: 0;
 }
 
-.adminBtn {
+.actions .adminBtn {
   display: none;
   min-height: 40px;
   padding: 0.5rem 0.85rem;
   font-size: 0.9rem;
 }
 
-.ctaBtn {
+.actions .ctaBtn {
   display: none;
   min-height: 40px;
   padding: 0.5rem 1.05rem;
@@ -45,11 +45,11 @@
 }
 
 @media (min-width: 640px) {
-  .adminBtn {
+  .actions .adminBtn {
     display: inline-flex;
   }
 
-  .ctaBtn {
+  .actions .ctaBtn {
     display: inline-flex;
   }
 }

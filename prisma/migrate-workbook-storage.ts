@@ -4,7 +4,7 @@ dotenv.config();
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaNeon } from '@prisma/adapter-neon';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, ProductStatus } from '@prisma/client';
 import { isValidPrivatePdfKey } from '../src/lib/products/learning-level';
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
@@ -46,7 +46,7 @@ async function inspectAndMigrate(client: MigrationClient) {
 
   const [products, downloads] = await Promise.all([
       client.product.findMany({
-        select: { id: true, slug: true, isActive: true, pdfFileKey: true, productImage: true },
+        select: { id: true, slug: true, status: true, pdfFileKey: true, productImage: true },
       }),
       client.digitalDownload.findMany({
         select: { id: true, orderId: true, productId: true, downloadUrlKey: true },
@@ -56,7 +56,7 @@ async function inspectAndMigrate(client: MigrationClient) {
     const productUpdates = products.flatMap((product) => {
       const pdfFileKey = normalizePdfKey(product.pdfFileKey);
       if (!pdfFileKey) {
-        if (product.isActive && product.pdfFileKey.startsWith('/pdf/')) {
+        if (product.status === ProductStatus.PUBLISHED && product.pdfFileKey.startsWith('/pdf/')) {
           throw new Error(`Active product ${product.slug} has an unmapped public PDF reference.`);
         }
         return [];
@@ -65,7 +65,7 @@ async function inspectAndMigrate(client: MigrationClient) {
       if (pdfFileKey === product.pdfFileKey && productImage === product.productImage) return [];
       return [{ id: product.id, slug: product.slug, pdfFileKey, productImage }];
     });
-    for (const product of products.filter(({ isActive }) => isActive)) {
+    for (const product of products.filter(({ status }) => status === ProductStatus.PUBLISHED)) {
       const key = normalizePdfKey(product.pdfFileKey);
       if (!key || !isValidPrivatePdfKey(key)) {
         throw new Error(`Active product ${product.slug} does not resolve to a valid private workbook key.`);
@@ -116,14 +116,14 @@ async function inspectAndMigrate(client: MigrationClient) {
     productUpdates: productUpdates.length,
     downloadUpdates: downloadUpdates.length,
     activeProductKeys: products
-      .filter((product) => product.isActive)
+      .filter((product) => product.status === ProductStatus.PUBLISHED)
       .map((product) => ({
         slug: product.slug,
         key: normalizePdfKey(product.pdfFileKey) ?? product.pdfFileKey,
       })),
     unmappedProducts: products
       .filter((product) => !normalizePdfKey(product.pdfFileKey))
-      .map(({ slug, isActive, pdfFileKey }) => ({ slug, isActive, pdfFileKey })),
+      .map(({ slug, status, pdfFileKey }) => ({ slug, status, pdfFileKey })),
   };
 }
 

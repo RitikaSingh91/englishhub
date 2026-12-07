@@ -18,7 +18,7 @@ export async function GET(request: Request) {
         include: { _count: { select: { orderItems: true, digitalDownloads: true } } },
       });
       header = ['Product ID', 'Name', 'Slug', 'Price INR', 'Status', 'Order item count', 'Download permissions', 'Created at'];
-      rows = products.map((product) => [product.id, product.productName, product.slug, Number(product.price), product.isActive ? 'Active' : 'Archived', product._count.orderItems, product._count.digitalDownloads, product.createdAt]);
+      rows = products.map((product) => [product.id, product.productName, product.slug, Number(product.price), product.status, product._count.orderItems, product._count.digitalDownloads, product.createdAt]);
     } else if (type === 'customers') {
       const users = await prisma.user.findMany({
         where: { adminProfile: null },

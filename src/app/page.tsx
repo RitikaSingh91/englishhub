@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { BlogGrid } from '@/components/blog/BlogGrid';
+import { LoadingState } from '@/components/common/LoadingState';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { CreatorSection } from '@/components/home/CreatorSection';
 import { CTASection } from '@/components/home/CTASection';
@@ -31,9 +33,13 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function HomePage() {
+async function FeaturedWorkbooks() {
   await connection();
   const products = await getPublishedProducts();
+  return <ProductGrid products={products} />;
+}
+
+export default function HomePage() {
   const latestPosts = getAllBlogPosts().slice(0, 3);
   const organizationJsonLd = buildOrganizationJsonLd();
   const webSiteJsonLd = buildWebSiteJsonLd();
@@ -69,7 +75,16 @@ export default async function HomePage() {
             title="Choose Your English Workbook"
             subtitle="Clear pricing in INR with instant electronic PDF delivery. Choose an individual level or get both workbooks together in the bundle."
           />
-          <ProductGrid products={products} />
+          <Suspense
+            fallback={
+              <LoadingState
+                label="Loading featured workbooks"
+                variant="catalog"
+              />
+            }
+          >
+            <FeaturedWorkbooks />
+          </Suspense>
         </div>
       </section>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   MAX_PDF_UPLOAD_BYTES,
   normalizeLearningLevel,
@@ -15,7 +16,7 @@ type Product = {
   price: string;
   originalPrice: string;
   category: string;
-  isActive: boolean;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   pdfFileKey: string;
   productImage: string | null;
   productType: string;
@@ -37,7 +38,8 @@ function getEditorLevel(level?: string) {
     : 'BASIC';
 }
 
-export function ProductEditor({ product, onCancel, onSaved }: { product: Product | null; onCancel: () => void; onSaved: (message: string) => void }) {
+export function ProductEditor({ product, canPublish, onCancel, onSaved }: { product: Product | null; canPublish: boolean; onCancel?: () => void; onSaved?: (message: string) => void }) {
+  const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [level, setLevel] = useState(() => getEditorLevel(product?.skillLevel));
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -142,7 +144,7 @@ export function ProductEditor({ product, onCancel, onSaved }: { product: Product
         ...(uploadedKey ? { pdfFileKey: uploadedKey } : {}),
         productImage: product?.productImage ?? null,
         productType: product?.productType ?? 'WORKBOOK_PDF',
-        isActive: publish,
+        ...(!product ? { status: publish ? 'PUBLISHED' : 'DRAFT' } : {}),
       };
       const response = await fetch(product ? `/api/admin/products/${product.id}` : '/api/admin/products', {
         method: product ? 'PATCH' : 'POST',
@@ -151,17 +153,21 @@ export function ProductEditor({ product, onCancel, onSaved }: { product: Product
       });
       const result = await response.json() as {
         error?: string;
-        product?: { isActive: boolean; pdfFileKey: string };
+        product?: { status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; pdfFileKey: string };
       };
       if (!response.ok) throw new Error(result.error ?? 'Could not save product.');
       const fileName =
         selectedFile?.name ??
         result.product?.pdfFileKey.split('/').pop() ??
         'PDF';
-      const isPublished = result.product?.isActive ?? publish;
-      onSaved(
-        `${fileName} ${isPublished ? 'published successfully.' : 'saved as a draft.'}`
-      );
+      const successMessage = product
+        ? `${fileName} updated successfully.`
+        : `${fileName} ${result.product?.status === 'PUBLISHED' ? 'published successfully.' : 'saved as a draft.'}`;
+      if (onSaved) {
+        onSaved(successMessage);
+      } else {
+        router.push(`/admin/products?success=${result.product?.status === 'PUBLISHED' ? 'published' : 'draft'}`);
+      }
     } catch (cause) {
       let message = cause instanceof Error ? cause.message : 'Could not save product.';
       if (uploadedKey) {
@@ -253,9 +259,15 @@ export function ProductEditor({ product, onCancel, onSaved }: { product: Product
       </div>
       {error ? <p className="full admin-error" role="alert">{error}</p> : null}
       <div className="full admin-editor-actions">
-        <button className="admin-secondary-button" type="submit" name="publish" value="draft" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save as Draft'}</button>
-        <button className="admin-primary" type="submit" name="publish" value="published" disabled={saving || uploading}>{saving ? 'Saving…' : 'Publish PDF'}</button>
-        <button type="button" className="admin-cancel-button" onClick={onCancel} disabled={saving}>Cancel</button>
+        {product ? (
+          <button className="admin-primary" type="submit" name="publish" value="draft" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save changes'}</button>
+        ) : (
+          <>
+            <button className="admin-secondary-button" type="submit" name="publish" value="draft" disabled={saving || uploading}>{saving ? 'Saving…' : 'Save as Draft'}</button>
+            {canPublish ? <button className="admin-primary" type="submit" name="publish" value="published" disabled={saving || uploading}>{saving ? 'Saving…' : 'Publish PDF'}</button> : null}
+          </>
+        )}
+        <button type="button" className="admin-cancel-button" onClick={() => onCancel ? onCancel() : router.push('/admin/products')} disabled={saving}>Cancel</button>
       </div>
     </form>
   </section>;
