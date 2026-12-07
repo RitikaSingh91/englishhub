@@ -7,6 +7,7 @@ import {
 import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import type { Product, ProductSlug } from '@/types/product';
 import { areBundleComponentsPublished } from './lifecycle';
+import { isAvailablePriceInr } from './pricing';
 
 function mapSkillLevel(level: SkillLevel): Product['level'] {
   if (level === SkillLevel.BASIC) return 'Basic';
@@ -44,12 +45,17 @@ function mapProduct(row: {
   const isBundle = row.productType === ProductType.BUNDLE_PDF;
   const included = row.bundleComponents?.map(({ product }) => product.slug) ?? [];
   const description = row.description.trim();
-  const priceInr = Number(row.price);
+  const storedPriceInr = Number(row.price);
+  const priceInr = isAvailablePriceInr(storedPriceInr, row.currency)
+    ? storedPriceInr
+    : null;
   const storedComparisonPrice = Number(row.originalPrice);
   const comparisonPriceInr =
+    priceInr !== null &&
+    Number.isFinite(storedComparisonPrice) &&
     storedComparisonPrice > priceInr
       ? storedComparisonPrice
-      : fallback?.comparisonPriceInr;
+      : undefined;
 
   if (fallback) {
     return {
@@ -67,7 +73,7 @@ function mapProduct(row: {
       category: isBundle ? 'bundle' : 'single',
       priceInr,
       currency: row.currency,
-      ...(comparisonPriceInr
+      ...(comparisonPriceInr !== undefined && priceInr !== null
         ? {
             comparisonPriceInr,
             savingsInr: Math.max(0, comparisonPriceInr - priceInr),
@@ -82,9 +88,6 @@ function mapProduct(row: {
       ...(row.productImage ? { coverImageUrl: row.productImage } : {}),
       ...(!row.productImage && fallback.coverImageUrl
         ? { coverImageUrl: fallback.coverImageUrl }
-        : {}),
-      ...(!row.productImage && fallback.samplePreviewImage
-        ? { samplePreviewImage: fallback.samplePreviewImage }
         : {}),
     };
   }
@@ -104,7 +107,9 @@ function mapProduct(row: {
     category: isBundle ? 'bundle' : 'single',
     priceInr,
     currency: row.currency,
-    ...(comparisonPriceInr ? { comparisonPriceInr, savingsInr: Math.max(0, comparisonPriceInr - Number(row.price)) } : {}),
+    ...(comparisonPriceInr !== undefined && priceInr !== null
+      ? { comparisonPriceInr, savingsInr: Math.max(0, comparisonPriceInr - priceInr) }
+      : {}),
     productType: 'Digital PDF',
     formatNote: 'Instant digital PDF delivery after payment verification.',
     featured: false,

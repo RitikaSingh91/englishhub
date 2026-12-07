@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { CloseIcon, DownloadIcon } from '@/components/common/Icons';
 import { trackAnalyticsEvent } from '@/lib/analytics/ga4';
+import { formatInr } from '@/data/products';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import type { Product } from '@/types/product';
 import { AddToCartButton } from './AddToCartButton';
 import styles from './SamplePreviewModal.module.css';
@@ -121,8 +123,14 @@ export function SamplePreviewModal({
           ) : null}
           <AddToCartButton
             slug={product.slug}
-            label={`Add to Cart — ₹${product.priceInr}`}
+            product={product}
+            label={
+              isAvailablePriceInr(product.priceInr, product.currency)
+                ? `Add to Cart — ${formatInr(product.priceInr)}`
+                : 'Price unavailable'
+            }
             variant="primary"
+            onAdded={onClose}
           />
         </div>
       </div>

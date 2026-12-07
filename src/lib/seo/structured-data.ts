@@ -1,5 +1,6 @@
 import type { BlogPost, Product } from '@/types/product';
 import { getSiteUrl, SITE_CONFIG } from '@/data/site';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 
 export function buildOrganizationJsonLd() {
   const siteUrl = getSiteUrl();
@@ -64,13 +65,17 @@ export function buildProductJsonLd(product: Product) {
     ...(product.samplePreviewImage
       ? { image: `${siteUrl}${product.samplePreviewImage}` }
       : {}),
-    offers: {
-      '@type': 'Offer',
-      price: String(product.priceInr),
-      priceCurrency: 'INR',
-      availability: 'https://schema.org/InStock',
-      url: `${siteUrl}/workbooks/${product.slug}`,
-    },
+    ...(isAvailablePriceInr(product.priceInr, product.currency)
+      ? {
+          offers: {
+            '@type': 'Offer',
+            price: String(product.priceInr),
+            priceCurrency: 'INR',
+            availability: 'https://schema.org/InStock',
+            url: `${siteUrl}/workbooks/${product.slug}`,
+          },
+        }
+      : {}),
   };
 }
 

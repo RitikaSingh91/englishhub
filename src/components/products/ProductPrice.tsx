@@ -1,8 +1,10 @@
 import { formatInr } from '@/data/products';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import styles from './ProductPrice.module.css';
 
 interface ProductPriceProps {
-  priceInr: number;
+  priceInr: number | null;
+  currency?: string;
   isBundle?: boolean;
   comparisonPriceInr?: number;
   showComparisonPrice?: boolean;
@@ -11,18 +13,27 @@ interface ProductPriceProps {
 
 export function ProductPrice({
   priceInr,
+  currency = 'INR',
   isBundle = false,
   comparisonPriceInr,
   showComparisonPrice = false,
   size = 'md',
 }: ProductPriceProps) {
+  const isPriceAvailable = isAvailablePriceInr(priceInr, currency);
+
   return (
     <div className={`${styles.wrapper} ${styles[size]}`}>
-      {showComparisonPrice && comparisonPriceInr !== undefined && comparisonPriceInr > priceInr ? (
+      {isPriceAvailable &&
+      showComparisonPrice &&
+      comparisonPriceInr !== undefined &&
+      comparisonPriceInr > priceInr ? (
         <span className={styles.original}>{formatInr(comparisonPriceInr)}</span>
       ) : null}
-      <span className={styles.current}>{formatInr(priceInr)}</span>
-      {isBundle &&
+      <span className={styles.current}>
+        {isPriceAvailable ? formatInr(priceInr) : 'Price unavailable'}
+      </span>
+      {isPriceAvailable &&
+      isBundle &&
       !showComparisonPrice &&
       comparisonPriceInr !== undefined &&
       comparisonPriceInr > priceInr ? (

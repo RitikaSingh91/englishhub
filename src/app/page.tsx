@@ -16,16 +16,15 @@ import { ProductGrid } from '@/components/products/ProductGrid';
 import { getAllBlogPosts } from '@/data/blog';
 import { HOMEPAGE_FAQS } from '@/data/faq';
 import { getPublishedProducts } from '@/lib/products/catalog';
-import { SITE_CONFIG } from '@/data/site';
 import {
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
 } from '@/lib/seo/structured-data';
 
 export const metadata: Metadata = {
-  title: `${SITE_CONFIG.brandName} — Practical English Practice PDF Workbooks`,
+  title: 'EnglishHub | Learn English with Confidence',
   description:
-    'Improve your vocabulary, grammar, speaking, and writing through daily practice with structured English-learning PDF workbooks by Ritika Singh.',
+    'Explore practical English learning workbooks, grammar resources and digital learning materials designed to improve your English skills.',
   alternates: {
     canonical: '/',
   },
@@ -90,7 +89,16 @@ export default function HomePage() {
 
       <HowItWorksSection />
 
-      <ProductPreview />
+      <Suspense
+        fallback={
+          <LoadingState
+            label="Loading free sample preview"
+            variant="catalog"
+          />
+        }
+      >
+        <ProductPreview />
+      </Suspense>
 
       <CreatorSection />
 

@@ -14,6 +14,7 @@ import { formatInr } from '@/data/products';
 import { SITE_CONFIG } from '@/data/site';
 import { LoadingState } from '@/components/common/LoadingState';
 import { trackAnalyticsEvent } from '@/lib/analytics/ga4';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import type { CheckoutResponse } from '@/types/order';
 import styles from './CheckoutClient.module.css';
 
@@ -93,6 +94,8 @@ export function CheckoutClient() {
     isHydrated,
     subtotalInr,
     finalTotalInr,
+    canCheckout,
+    catalogStatus,
     updateQuantity,
     removeItem,
     clearCart,
@@ -113,6 +116,13 @@ export function CheckoutClient() {
 
     if (items.length === 0) {
       setErrorMsg('Your cart is empty. Please add a workbook first.');
+      return;
+    }
+
+    if (!canCheckout || finalTotalInr === null) {
+      setErrorMsg(
+        'Current workbook prices are unavailable. Please refresh your cart before checkout.'
+      );
       return;
     }
 
@@ -341,6 +351,14 @@ export function CheckoutClient() {
             />
           </div>
 
+          {!canCheckout ? (
+            <div className={styles.errorBox} role="alert">
+              {catalogStatus === 'error'
+                ? 'Current prices could not be verified. Refresh the page to try again.'
+                : 'Checkout is unavailable until every workbook has a valid current price.'}
+            </div>
+          ) : null}
+
           {errorMsg ? (
             <div className={styles.errorBox} role="alert">
               {errorMsg}
@@ -357,13 +375,15 @@ export function CheckoutClient() {
             type="submit"
             className="btn btn-primary"
             style={{ width: '100%' }}
-            disabled={submitting}
+            disabled={submitting || !canCheckout}
           >
             <LockIcon size={18} />
             <span>
               {submitting
                 ? 'Processing Secure Checkout…'
-                : `Pay ${formatInr(finalTotalInr)} Securely with Razorpay`}
+                : finalTotalInr === null
+                  ? 'Price unavailable'
+                  : `Pay ${formatInr(finalTotalInr)} Securely with Razorpay`}
             </span>
           </button>
 
@@ -384,7 +404,12 @@ export function CheckoutClient() {
                 <div>
                   <p className={styles.itemTitle}>{product.title}</p>
                   <p className={styles.itemMeta}>
-                    {product.productType} · {formatInr(product.priceInr)} each
+                    {product.productType} ·{' '}
+                    {isAvailablePriceInr(product.priceInr, product.currency)
+                      ? `${formatInr(product.priceInr)} each`
+                      : catalogStatus === 'loading'
+                        ? 'Checking price…'
+                        : 'Price unavailable'}
                   </p>
                 </div>
                 <button
@@ -418,7 +443,11 @@ export function CheckoutClient() {
                   </button>
                 </div>
                 <span className={styles.lineTotal}>
-                  {formatInr(lineTotalInr)}
+                  {lineTotalInr === null
+                    ? catalogStatus === 'loading'
+                      ? 'Checking price…'
+                      : 'Price unavailable'
+                    : formatInr(lineTotalInr)}
                 </span>
               </div>
             </li>
@@ -428,7 +457,11 @@ export function CheckoutClient() {
         <div className={styles.totals}>
           <div className={styles.totalRow}>
             <span>Subtotal</span>
-            <span>{formatInr(subtotalInr)}</span>
+            <span>
+              {subtotalInr === null
+                ? 'Price unavailable'
+                : formatInr(subtotalInr)}
+            </span>
           </div>
           <div className={styles.totalRow}>
             <span>Digital Delivery</span>
@@ -436,7 +469,11 @@ export function CheckoutClient() {
           </div>
           <div className={`${styles.totalRow} ${styles.grandTotal}`}>
             <span>Final Payable Amount</span>
-            <span>{formatInr(finalTotalInr)}</span>
+            <span>
+              {finalTotalInr === null
+                ? 'Price unavailable'
+                : formatInr(finalTotalInr)}
+            </span>
           </div>
         </div>
       </aside>

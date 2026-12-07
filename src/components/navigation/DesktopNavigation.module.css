@@ -35,7 +35,7 @@
   background-color: var(--color-light-blue-soft);
 }
 
-@media (min-width: 980px) {
+@media (min-width: 1160px) {
   .nav {
     display: block;
   }

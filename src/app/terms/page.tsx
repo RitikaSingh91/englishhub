@@ -1,9 +1,6 @@
 import type { Metadata } from 'next';
-import { connection } from 'next/server';
 import Link from 'next/link';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
-import { formatInr } from '@/data/products';
-import { getPublishedProducts } from '@/lib/products/catalog';
 import { SITE_CONFIG } from '@/data/site';
 
 export const metadata: Metadata = {
@@ -15,12 +12,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const instant = false;
-
-export default async function TermsPage() {
-  await connection();
-  const products = await getPublishedProducts();
-
+export default function TermsPage() {
   return (
     <section className="section">
       <div className="container-narrow">
@@ -41,9 +33,9 @@ export default async function TermsPage() {
 
           <h2>Pricing</h2>
           <p>
-            Current listed prices in Indian Rupees (INR) are:
+            Current prices are displayed on workbook listings and details and
+            are verified against the product records during checkout.
           </p>
-          <ul>{products.map((product) => <li key={product.slug}>{product.title}: {formatInr(product.priceInr)}</li>)}</ul>
           <p>
             Prices are verified on the server at checkout and there are no
             shipping fees.

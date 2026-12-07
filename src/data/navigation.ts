@@ -24,15 +24,15 @@ export const FOOTER_WORKBOOK_LINKS: NavLink[] = [
     href: '/workbooks',
   },
   {
-    label: `${BASIC_BOOK?.title ?? 'Basic Workbook'} (₹${BASIC_BOOK?.price ?? 0})`,
+    label: BASIC_BOOK?.title ?? 'Basic Workbook',
     href: '/workbooks/basic-to-intermediate-english-workbook',
   },
   {
-    label: `${ADVANCED_BOOK?.title ?? 'Advanced Workbook'} (₹${ADVANCED_BOOK?.price ?? 0})`,
+    label: ADVANCED_BOOK?.title ?? 'Advanced Workbook',
     href: '/workbooks/intermediate-to-advanced-english-workbook',
   },
   {
-    label: `${BUNDLE_BOOK?.title ?? 'Workbook Bundle'} (₹${BUNDLE_BOOK?.price ?? 0})`,
+    label: BUNDLE_BOOK?.title ?? 'Workbook Bundle',
     href: '/workbooks/complete-english-workbook-bundle',
   },
   {

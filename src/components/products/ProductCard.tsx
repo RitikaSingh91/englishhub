@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { WorkbookCover } from '@/components/common/WorkbookCover';
 import { formatInr } from '@/data/products';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import type { Product } from '@/types/product';
 import { AddToCartButton } from './AddToCartButton';
 import { ProductPrice } from './ProductPrice';
@@ -54,6 +55,7 @@ export function ProductCard({ product, onPreviewSample }: ProductCardProps) {
         <div className={styles.priceRow}>
           <ProductPrice
             priceInr={product.priceInr}
+            currency={product.currency}
             isBundle={product.isBundle}
             comparisonPriceInr={product.comparisonPriceInr}
             showComparisonPrice
@@ -64,7 +66,11 @@ export function ProductCard({ product, onPreviewSample }: ProductCardProps) {
           <AddToCartButton
             slug={product.slug}
             product={product}
-            label={product.isBundle ? 'Purchase Bundle' : 'Purchase Workbook'}
+            label={
+              isAvailablePriceInr(product.priceInr, product.currency)
+                ? `Add to Cart — ${formatInr(product.priceInr)}`
+                : 'Price unavailable'
+            }
             variant={product.isBundle ? 'primary' : 'peach'}
             fullWidth
           />

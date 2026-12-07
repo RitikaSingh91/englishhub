@@ -104,7 +104,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
       setError('Original price must be equal to or higher than the selling price.');
       return;
     }
-    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(originalPrice) || originalPrice < 0) {
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(originalPrice) || originalPrice < price) {
       setError('Enter valid original and selling prices.');
       return;
     }
@@ -205,8 +205,8 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
       <label className="full">Short description<textarea name="description" defaultValue={product?.description} required maxLength={2000} placeholder="What will learners practise in this workbook?" /></label>
       <label>Category<select name="category" defaultValue={product?.category ?? 'Other'}>{categories.map((category) => <option value={category} key={category}>{category}</option>)}</select></label>
       <div className="admin-price-fields">
-        <label>Original price (₹)<input name="originalPrice" type="number" min="0" step="0.01" defaultValue={product ? Number(product.originalPrice || product.price) : ''} required /></label>
-        <label>Selling price (₹)<input name="price" type="number" min="0" step="0.01" defaultValue={product ? Number(product.price) : ''} required /></label>
+        <label>Original price (₹)<input name="originalPrice" type="number" min="0.01" step="0.01" defaultValue={product ? Number(product.originalPrice || product.price) : ''} required /></label>
+        <label>Selling price (₹)<input name="price" type="number" min="0.01" step="0.01" defaultValue={product ? Number(product.price) : ''} required /></label>
       </div>
       <div className="full admin-upload-field">
         <span className="admin-form-field-label">PDF file</span>

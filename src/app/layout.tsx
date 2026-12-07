@@ -44,26 +44,40 @@ const plusJakarta = localFont({
 });
 
 const siteUrl = getSiteUrl();
+const ogImageUrl = new URL('/images/englishhub-og.png', `${siteUrl}/`).toString();
+const pageTitle = 'EnglishHub | Learn English with Confidence';
+const pageDescription =
+  'Explore practical English learning workbooks, grammar resources and digital learning materials designed to improve your English skills.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: `${SITE_CONFIG.brandName} — English Practice PDF Workbooks`,
+    default: pageTitle,
     template: `%s | ${SITE_CONFIG.brandName}`,
   },
-  description: SITE_CONFIG.description,
+  description: pageDescription,
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     url: siteUrl,
     siteName: SITE_CONFIG.brandName,
-    title: `${SITE_CONFIG.brandName} — English Practice PDF Workbooks`,
-    description: SITE_CONFIG.description,
+    title: pageTitle,
+    description: pageDescription,
+    images: [
+      {
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        type: 'image/png',
+        alt: 'EnglishHub — Learn English with Confidence',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: `${SITE_CONFIG.brandName} — English Practice PDF Workbooks`,
-    description: SITE_CONFIG.description,
+    title: pageTitle,
+    description: pageDescription,
+    images: [ogImageUrl],
   },
   alternates: {
     canonical: '/',

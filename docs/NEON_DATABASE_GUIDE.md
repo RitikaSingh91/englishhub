@@ -49,12 +49,18 @@ npm run db:generate
 # 3. Apply the SQL migration to your Neon database
 npm run db:deploy
 
-# 4. Seed the 3 workbook products, bundle relationships, and admin user
+# 4. Seed the workbook products, bundle relationships, and admin user
 npm run db:seed
 
 # 5. Test live Neon connectivity and query all tables
 npm run db:test
 ```
+
+When a workbook does not yet exist in the database, seeding it requires explicit
+`SEED_BASIC_PRICE_INR` / `SEED_BASIC_ORIGINAL_PRICE_INR`,
+`SEED_ADV_PRICE_INR` / `SEED_ADV_ORIGINAL_PRICE_INR`, and
+`SEED_BUNDLE_PRICE_INR` / `SEED_BUNDLE_ORIGINAL_PRICE_INR` values in `.env.local`.
+Existing database prices are preserved; `products.json` contains no pricing.
 
 For future schema edits during local development, create a new migration with:
 
@@ -74,7 +80,7 @@ npm run db:migrate -- --name describe_your_change
 ## 5. Secure Razorpay Payment Processing
 
 1. Client calls `POST /api/checkout` with product slugs and customer details.
-2. The server fetches authoritative prices from `src/data/products.ts` / `products` table, creates a Razorpay order, and atomically inserts `orders`, `order_items`, and `payments` (`PENDING`) inside `prisma.$transaction`.
+2. The server fetches authoritative prices from the published `products` table, creates a Razorpay order with the rupee total converted to paise, and atomically inserts `orders`, `order_items`, and `payments` (`PENDING`) inside `prisma.$transaction`.
 3. After payment in Razorpay Checkout, `POST /api/payment-verification`:
    - Verifies `razorpay_order_id|razorpay_payment_id` HMAC-SHA256 using `crypto.timingSafeEqual`.
    - Fetches the payment from Razorpay's API to verify `amount`, `currency`, `order_id`, and `status`.

@@ -19,6 +19,8 @@ export function CartDrawer() {
     itemCount,
     subtotalInr,
     finalTotalInr,
+    canCheckout,
+    catalogStatus,
     isDrawerOpen,
     closeDrawer,
     removeItem,
@@ -161,7 +163,11 @@ export function CartDrawer() {
                           </button>
                         </div>
                         <span className={styles.linePrice}>
-                          {formatInr(lineTotalInr)}
+                          {lineTotalInr === null
+                            ? catalogStatus === 'loading'
+                              ? 'Checking price…'
+                              : 'Price unavailable'
+                            : formatInr(lineTotalInr)}
                         </span>
                       </div>
                     </li>
@@ -174,7 +180,11 @@ export function CartDrawer() {
               <div className={styles.footer}>
                 <div className={styles.summaryRow}>
                   <span>Subtotal</span>
-                  <span>{formatInr(subtotalInr)}</span>
+                  <span>
+                    {subtotalInr === null
+                      ? 'Price unavailable'
+                      : formatInr(subtotalInr)}
+                  </span>
                 </div>
                 <div className={styles.summaryRow}>
                   <span>Digital PDF Delivery</span>
@@ -182,19 +192,41 @@ export function CartDrawer() {
                 </div>
                 <div className={`${styles.summaryRow} ${styles.totalRow}`}>
                   <span>Total Payable</span>
-                  <span>{formatInr(finalTotalInr)}</span>
+                  <span>
+                    {finalTotalInr === null
+                      ? 'Price unavailable'
+                      : formatInr(finalTotalInr)}
+                  </span>
                 </div>
                 <p className={styles.digitalNote}>
                   Digital PDF products only. No physical shipping charges.
                 </p>
-                <Link
-                  href="/checkout"
-                  className="btn btn-primary"
-                  style={{ width: '100%' }}
-                  onClick={closeDrawer}
-                >
-                  Proceed to Checkout
-                </Link>
+                {canCheckout ? (
+                  <Link
+                    href="/checkout"
+                    className="btn btn-primary"
+                    style={{ width: '100%' }}
+                    onClick={closeDrawer}
+                  >
+                    Proceed to Checkout
+                  </Link>
+                ) : (
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ width: '100%' }}
+                      disabled
+                    >
+                      Price unavailable
+                    </button>
+                    <p className={styles.digitalNote} role="status">
+                      {catalogStatus === 'error'
+                        ? 'Current prices could not be verified. Please refresh and try again.'
+                        : 'Checkout is unavailable until every workbook has a valid current price.'}
+                    </p>
+                  </div>
+                )}
               </div>
             ) : null}
           </aside>

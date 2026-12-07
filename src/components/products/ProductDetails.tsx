@@ -13,6 +13,7 @@ import { WorkbookCover } from '@/components/common/WorkbookCover';
 import { FAQAccordion } from '@/components/home/FAQAccordion';
 import { formatInr } from '@/data/products';
 import { trackAnalyticsEvent } from '@/lib/analytics/ga4';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import type { Product } from '@/types/product';
 import { AddToCartButton } from './AddToCartButton';
 import { ProductCard } from './ProductCard';
@@ -34,11 +35,13 @@ export function ProductDetails({
   useEffect(() => {
     trackAnalyticsEvent('view_item', {
       currency: 'INR',
-      value: product.priceInr,
+      ...(isAvailablePriceInr(product.priceInr, product.currency)
+        ? { value: product.priceInr }
+        : {}),
       item_id: product.slug,
       item_name: product.title,
     });
-  }, [product.slug, product.priceInr, product.title]);
+  }, [product.currency, product.slug, product.priceInr, product.title]);
 
   const faqItems = product.faqs.map((item, idx) => ({
     id: `${product.id}-faq-${idx}`,
@@ -92,8 +95,10 @@ export function ProductDetails({
             <div className={styles.priceBox}>
               <ProductPrice
                 priceInr={product.priceInr}
+                currency={product.currency}
                 isBundle={product.isBundle}
                 comparisonPriceInr={product.comparisonPriceInr}
+                showComparisonPrice
                 size="lg"
               />
               <p className={styles.formatNote}>{product.formatNote}</p>
@@ -105,14 +110,22 @@ export function ProductDetails({
               <AddToCartButton
                 slug={product.slug}
                 product={product}
-                label="Buy Now"
+                label={
+                  isAvailablePriceInr(product.priceInr, product.currency)
+                    ? `Buy Now — ${formatInr(product.priceInr)}`
+                    : 'Price unavailable'
+                }
                 variant="primary"
                 mode="buy-now"
               />
               <AddToCartButton
                 slug={product.slug}
                 product={product}
-                label="Add to Cart"
+                label={
+                  isAvailablePriceInr(product.priceInr, product.currency)
+                    ? `Add to Cart — ${formatInr(product.priceInr)}`
+                    : 'Price unavailable'
+                }
                 variant="peach"
                 mode="cart"
               />

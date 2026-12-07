@@ -4,7 +4,6 @@
       "id": "basic",
       "slug": "basic-to-intermediate-english-workbook",
       "title": "Basic to Intermediate English Workbook",
-      "price": 1,
       "currency": "INR",
       "samplePdfPath": "/pdf/samples/Sample_Basic_English_Workbook.pdf",
       "active": true
@@ -13,7 +12,6 @@
       "id": "adv",
       "slug": "intermediate-to-advanced-english-workbook",
       "title": "Intermediate to Advanced English Workbook",
-      "price": 1,
       "currency": "INR",
       "samplePdfPath": "/pdf/samples/Sample_Advanced_English_Workbook.pdf",
       "active": true
@@ -22,7 +20,6 @@
       "id": "bundle",
       "slug": "complete-english-workbook-bundle",
       "title": "Complete English Workbook Bundle",
-      "price": 1,
       "currency": "INR",
       "samplePdfPath": "/pdf/samples/Sample_Basic_English_Workbook.pdf",
       "active": true

@@ -7,6 +7,7 @@ import { PrismaNeon } from '@prisma/adapter-neon';
 import {
   AdminRole,
   DiscountType,
+  Prisma,
   PrismaClient,
   ProductStatus,
   ProductType,
@@ -37,6 +38,42 @@ const PRIVATE_PDF_KEYS = {
   bundle: 'workbooks/pdf/basic/basic-english.pdf',
 } as const;
 
+async function getOrCreateWorkbook(
+  config: (typeof workbookConfig.products)[number],
+  fields: Omit<Prisma.ProductCreateInput, 'price' | 'originalPrice'>
+) {
+  const existing = await prisma.product.findUnique({
+    where: { slug: config.slug },
+  });
+  if (existing) {
+    return existing;
+  }
+
+  const prefix = `SEED_${config.id.toUpperCase()}`;
+  const priceInr = Number(process.env[`${prefix}_PRICE_INR`]);
+  const originalPriceInr = Number(
+    process.env[`${prefix}_ORIGINAL_PRICE_INR`]
+  );
+  if (
+    !Number.isFinite(priceInr) ||
+    priceInr <= 0 ||
+    !Number.isFinite(originalPriceInr) ||
+    originalPriceInr < priceInr
+  ) {
+    throw new Error(
+      `Creating ${config.title} requires valid ${prefix}_PRICE_INR and ${prefix}_ORIGINAL_PRICE_INR values.`
+    );
+  }
+
+  return prisma.product.create({
+    data: {
+      ...fields,
+      price: priceInr.toFixed(2),
+      originalPrice: originalPriceInr.toFixed(2),
+    },
+  });
+}
+
 async function main() {
   console.log('Seeding Neon PostgreSQL database for EnglishHub...');
 
@@ -44,58 +81,43 @@ async function main() {
   const basicConfig = getWorkbook('basic');
   const advancedConfig = getWorkbook('adv');
   const bundleConfig = getWorkbook('bundle');
-  const basicWorkbook = await prisma.product.upsert({
-    where: { slug: basicConfig.slug },
-    update: {},
-    create: {
-      productName: basicConfig.title,
-      slug: basicConfig.slug,
-      description:
-        'A practical 60-day English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
-      productType: ProductType.WORKBOOK_PDF,
-      skillLevel: SkillLevel.BASIC,
-      price: basicConfig.price.toFixed(2),
-      currency: basicConfig.currency,
-      productImage: '/pdf/samples/sample-basic.jpg',
-      pdfFileKey: PRIVATE_PDF_KEYS.basic,
-      status: ProductStatus.PUBLISHED,
-    },
+  const basicWorkbook = await getOrCreateWorkbook(basicConfig, {
+    productName: basicConfig.title,
+    slug: basicConfig.slug,
+    description:
+      'A practical 60-day English-learning PDF workbook for learners who want to strengthen their everyday English foundation.',
+    productType: ProductType.WORKBOOK_PDF,
+    skillLevel: SkillLevel.BASIC,
+    currency: basicConfig.currency,
+    productImage: '/pdf/samples/sample-basic.jpg',
+    pdfFileKey: PRIVATE_PDF_KEYS.basic,
+    status: ProductStatus.PUBLISHED,
   });
 
-  const advancedWorkbook = await prisma.product.upsert({
-    where: { slug: advancedConfig.slug },
-    update: {},
-    create: {
-      productName: advancedConfig.title,
-      slug: advancedConfig.slug,
-      description:
-        'A structured 60-day workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
-      productType: ProductType.WORKBOOK_PDF,
-      skillLevel: SkillLevel.ADVANCED,
-      price: advancedConfig.price.toFixed(2),
-      currency: advancedConfig.currency,
-      productImage: '/pdf/samples/sample-advanced.jpg',
-      pdfFileKey: PRIVATE_PDF_KEYS.adv,
-      status: ProductStatus.PUBLISHED,
-    },
+  const advancedWorkbook = await getOrCreateWorkbook(advancedConfig, {
+    productName: advancedConfig.title,
+    slug: advancedConfig.slug,
+    description:
+      'A structured 60-day workbook for learners who want to improve their vocabulary, grammar, expression, speaking, and writing skills.',
+    productType: ProductType.WORKBOOK_PDF,
+    skillLevel: SkillLevel.ADVANCED,
+    currency: advancedConfig.currency,
+    productImage: '/pdf/samples/sample-advanced.jpg',
+    pdfFileKey: PRIVATE_PDF_KEYS.adv,
+    status: ProductStatus.PUBLISHED,
   });
 
-  const bundleWorkbook = await prisma.product.upsert({
-    where: { slug: bundleConfig.slug },
-    update: {},
-    create: {
-      productName: bundleConfig.title,
-      slug: bundleConfig.slug,
-      description:
-        'Get both 60-day English PDF workbooks together and follow a complete beginner-to-advanced learning journey.',
-      productType: ProductType.BUNDLE_PDF,
-      skillLevel: SkillLevel.ALL_LEVELS,
-      price: bundleConfig.price.toFixed(2),
-      currency: bundleConfig.currency,
-      productImage: '/pdf/samples/sample-basic.jpg',
-      pdfFileKey: PRIVATE_PDF_KEYS.bundle,
-      status: ProductStatus.PUBLISHED,
-    },
+  const bundleWorkbook = await getOrCreateWorkbook(bundleConfig, {
+    productName: bundleConfig.title,
+    slug: bundleConfig.slug,
+    description:
+      'Get both 60-day English PDF workbooks together and follow a complete beginner-to-advanced learning journey.',
+    productType: ProductType.BUNDLE_PDF,
+    skillLevel: SkillLevel.ALL_LEVELS,
+    currency: bundleConfig.currency,
+    productImage: '/pdf/samples/sample-basic.jpg',
+    pdfFileKey: PRIVATE_PDF_KEYS.bundle,
+    status: ProductStatus.PUBLISHED,
   });
 
   // 2. Link bundle to individual component workbooks

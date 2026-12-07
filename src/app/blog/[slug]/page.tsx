@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { BlogCard } from '@/components/blog/BlogCard';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { AddToCartButton } from '@/components/products/AddToCartButton';
 import { getAllBlogPosts, getBlogPostBySlug } from '@/data/blog';
-import { formatInr, getProductBySlug } from '@/data/products';
+import { formatInr } from '@/data/products';
+import { getPublishedProductBySlug } from '@/lib/products/catalog';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import { SITE_CONFIG } from '@/data/site';
 import {
   buildArticleJsonLd,
@@ -53,6 +56,7 @@ export async function generateMetadata({
 export default async function BlogArticlePage({
   params,
 }: BlogArticlePageProps) {
+  await connection();
   const { slug } = await params;
   const post = getBlogPostBySlug(slug);
 
@@ -60,7 +64,9 @@ export default async function BlogArticlePage({
     notFound();
   }
 
-  const recommendedProduct = getProductBySlug(post.recommendedProductSlug);
+  const recommendedProduct = await getPublishedProductBySlug(
+    post.recommendedProductSlug
+  );
   const relatedPosts = post.relatedSlugs
     .map((relSlug) => getBlogPostBySlug(relSlug))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -149,7 +155,15 @@ export default async function BlogArticlePage({
               <div className={styles.ctaActions}>
                 <AddToCartButton
                   slug={recommendedProduct.slug}
-                  label={`Add to Cart (${formatInr(recommendedProduct.priceInr)})`}
+                  product={recommendedProduct}
+                  label={
+                    isAvailablePriceInr(
+                      recommendedProduct.priceInr,
+                      recommendedProduct.currency
+                    )
+                      ? `Add to Cart — ${formatInr(recommendedProduct.priceInr)}`
+                      : 'Price unavailable'
+                  }
                   variant="primary"
                 />
                 <Link

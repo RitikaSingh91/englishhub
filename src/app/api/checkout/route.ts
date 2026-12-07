@@ -9,6 +9,7 @@ import {
 import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getPublishedProductsForCheckout } from '@/lib/products/catalog';
 import { areBundleComponentsPublished } from '@/lib/products/lifecycle';
+import { isAvailablePriceInr, toPaise } from '@/lib/products/pricing';
 import { generateOrderNumber } from '@/lib/orders/fulfillment';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
 import {
@@ -105,9 +106,15 @@ export async function POST(request: Request) {
     const currencies = resolvedItems.map(
       (item) => item.product.currency ?? 'INR'
     );
-    if (currencies.some((currency) => currency !== 'INR')) {
+    if (
+      currencies.some((currency) => currency !== 'INR') ||
+      resolvedItems.some(
+        (item) =>
+          !isAvailablePriceInr(item.product.priceInr, item.product.currency)
+      )
+    ) {
       return NextResponse.json(
-        { error: 'Checkout currently supports configured INR products only.' },
+        { error: 'One or more workbooks have an unavailable price.' },
         { status: 400 }
       );
     }
@@ -118,7 +125,7 @@ export async function POST(request: Request) {
       (sum, item) => sum + item.product.priceInr * item.quantity,
       0
     );
-    const amountPaise = Math.round(subtotalInr * 100);
+    const amountPaise = toPaise(subtotalInr);
 
     if (amountPaise <= 0) {
       return NextResponse.json(

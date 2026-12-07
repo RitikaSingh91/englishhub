@@ -4,13 +4,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { getProductBySlug } from '@/data/products';
 import { trackAnalyticsEvent } from '@/lib/analytics/ga4';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import type { CartItem, Product, ProductSlug } from '@/types/product';
 
 const STORAGE_KEY = 'ler_cart_v1';
@@ -20,15 +23,19 @@ const EMPTY_CART_SNAPSHOT = '[]';
 export interface ResolvedCartItem {
   product: Product;
   quantity: number;
-  lineTotalInr: number;
+  lineTotalInr: number | null;
 }
+
+type CatalogStatus = 'loading' | 'ready' | 'error';
 
 interface CartContextValue {
   items: ResolvedCartItem[];
   isHydrated: boolean;
   itemCount: number;
-  subtotalInr: number;
-  finalTotalInr: number;
+  subtotalInr: number | null;
+  finalTotalInr: number | null;
+  canCheckout: boolean;
+  catalogStatus: CatalogStatus;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -91,7 +98,8 @@ function parseCartSnapshot(snapshot: string): CartItem[] {
       if (!entry || typeof entry.slug !== 'string' || typeof entry.quantity !== 'number' || entry.quantity < 1 || entry.quantity > 10) return [];
       const saved = entry.product;
       const savedProduct = saved && saved.slug === entry.slug && typeof saved.title === 'string' &&
-        typeof saved.shortTitle === 'string' && typeof saved.priceInr === 'number' &&
+        typeof saved.shortTitle === 'string' &&
+        (typeof saved.priceInr === 'number' || saved.priceInr === null) &&
         typeof saved.level === 'string' && typeof saved.productType === 'string'
         ? saved as Product
         : undefined;
@@ -129,19 +137,99 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [catalogProducts, setCatalogProducts] = useState<Map<string, Product>>(
+    () => new Map()
+  );
+  const [catalogStatus, setCatalogStatus] =
+    useState<CatalogStatus>('loading');
 
   const rawItems = useMemo(() => parseCartSnapshot(snapshot), [snapshot]);
+  const catalogRequestId = useRef(0);
 
-  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  const requestCatalog = useCallback(async () => {
+    const requestId = ++catalogRequestId.current;
+    const response = await fetch('/api/products', { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error('Unable to verify current workbook prices.');
+    }
+
+    const payload = (await response.json()) as { products?: Product[] };
+    if (!Array.isArray(payload.products)) {
+      throw new Error('The workbook catalog response is invalid.');
+    }
+
+    const products = new Map(
+      payload.products
+        .filter(
+          (product) =>
+            product &&
+            typeof product.slug === 'string' &&
+            typeof product.title === 'string' &&
+            (typeof product.priceInr === 'number' ||
+              product.priceInr === null)
+        )
+        .map((product) => [product.slug, product])
+    );
+    return { requestId, products };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const requestId = catalogRequestId.current + 1;
+    void requestCatalog()
+      .then(({ requestId, products }) => {
+        if (!cancelled && requestId === catalogRequestId.current) {
+          setCatalogProducts(products);
+          setCatalogStatus('ready');
+        }
+      })
+      .catch((error) => {
+        console.error('Unable to refresh cart product prices:', error);
+        if (!cancelled && requestId === catalogRequestId.current) {
+          setCatalogStatus('error');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [requestCatalog]);
+
+  const refreshCatalog = useCallback(async () => {
+    setCatalogStatus('loading');
+    const requestId = catalogRequestId.current + 1;
+    try {
+      const { requestId, products } = await requestCatalog();
+      if (requestId === catalogRequestId.current) {
+        setCatalogProducts(products);
+        setCatalogStatus('ready');
+      }
+    } catch (error) {
+      console.error('Unable to refresh cart product prices:', error);
+      if (requestId === catalogRequestId.current) {
+        setCatalogStatus('error');
+      }
+    }
+  }, [requestCatalog]);
+
+  const openDrawer = useCallback(() => {
+    setIsDrawerOpen(true);
+    void refreshCatalog();
+  }, [refreshCatalog]);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
   const addItem = useCallback(
     (slug: ProductSlug, productData?: Product, openCartDrawer = true) => {
-      const product = productData ?? getProductBySlug(slug);
-      if (!product) {
+      const product =
+        productData ?? catalogProducts.get(slug) ?? getProductBySlug(slug);
+      if (!product || !isAvailablePriceInr(product.priceInr, product.currency)) {
+        setAnnouncement(
+          'This workbook price is unavailable. Please try again later.'
+        );
         return;
       }
 
+      setCatalogProducts((current) => new Map(current).set(slug, product));
+      void refreshCatalog();
       const current = parseCartSnapshot(getCartSnapshot());
       const existing = current.find((item) => item.slug === slug);
       const next = existing
@@ -166,7 +254,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setIsDrawerOpen(true);
       }
     },
-    []
+    [catalogProducts, refreshCatalog]
   );
 
   const removeItem = useCallback((slug: ProductSlug) => {
@@ -199,27 +287,47 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const resolvedItems = useMemo<ResolvedCartItem[]>(() => {
     return rawItems
       .map((entry) => {
-        const product = entry.product ?? getProductBySlug(entry.slug);
+        const fallbackProduct = entry.product ?? getProductBySlug(entry.slug);
+        const product =
+          (catalogStatus === 'ready'
+            ? catalogProducts.get(entry.slug)
+            : undefined) ??
+          (fallbackProduct
+            ? {
+                ...fallbackProduct,
+                priceInr: null,
+                comparisonPriceInr: undefined,
+                savingsInr: undefined,
+              }
+            : undefined);
         if (!product) {
           return null;
         }
         return {
           product,
           quantity: entry.quantity,
-          lineTotalInr: product.priceInr * entry.quantity,
+          lineTotalInr: isAvailablePriceInr(product.priceInr, product.currency)
+            ? product.priceInr * entry.quantity
+            : null,
         };
       })
       .filter((entry): entry is ResolvedCartItem => entry !== null);
-  }, [rawItems]);
+  }, [catalogProducts, catalogStatus, rawItems]);
 
   const itemCount = useMemo(
     () => resolvedItems.reduce((sum, item) => sum + item.quantity, 0),
     [resolvedItems]
   );
 
+  const canCheckout = catalogStatus === 'ready' &&
+    resolvedItems.length > 0 &&
+    resolvedItems.every((item) => item.lineTotalInr !== null);
   const subtotalInr = useMemo(
-    () => resolvedItems.reduce((sum, item) => sum + item.lineTotalInr, 0),
-    [resolvedItems]
+    () =>
+      canCheckout
+        ? resolvedItems.reduce((sum, item) => sum + (item.lineTotalInr ?? 0), 0)
+        : null,
+    [canCheckout, resolvedItems]
   );
 
   const value = useMemo<CartContextValue>(
@@ -229,6 +337,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       itemCount,
       subtotalInr,
       finalTotalInr: subtotalInr,
+      canCheckout,
+      catalogStatus,
       isDrawerOpen,
       openDrawer,
       closeDrawer,
@@ -243,6 +353,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       isHydrated,
       itemCount,
       subtotalInr,
+      canCheckout,
+      catalogStatus,
       isDrawerOpen,
       openDrawer,
       closeDrawer,

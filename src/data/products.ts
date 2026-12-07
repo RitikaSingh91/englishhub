@@ -9,7 +9,6 @@ export type WorkbookProductConfig = {
   id: string;
   slug: string;
   title: string;
-  price: number;
   currency: string;
   samplePdfPath: string;
   active: boolean;
@@ -34,15 +33,6 @@ function requireWorkbook(id: string): WorkbookProductConfig {
 const BASIC_BOOK = requireWorkbook('basic');
 const ADVANCED_BOOK = requireWorkbook('adv');
 const BUNDLE_BOOK = requireWorkbook('bundle');
-const BASIC_PRICE_INR = BASIC_BOOK.price;
-const ADVANCED_PRICE_INR = ADVANCED_BOOK.price;
-const BUNDLE_PRICE_INR = BUNDLE_BOOK.price;
-
-export const COMBINED_INDIVIDUAL_PRICE_INR = BASIC_PRICE_INR + ADVANCED_PRICE_INR;
-export const BUNDLE_SAVINGS_INR = Math.max(
-  0,
-  COMBINED_INDIVIDUAL_PRICE_INR - BUNDLE_PRICE_INR
-);
 
 export const PRODUCTS: Product[] = [
   {
@@ -59,7 +49,7 @@ export const PRODUCTS: Product[] = [
       'Designed as a 60-day structured daily practice e-book across 6 progressive phases, this workbook helps beginner to intermediate learners build everyday vocabulary, practice core sentence structures, speak aloud with guided prompts, and write short, clear responses consistently.',
     level: 'Beginner to Intermediate',
     category: 'single',
-    priceInr: BASIC_PRICE_INR,
+    priceInr: null,
     productType: 'Digital PDF',
     formatNote: 'Instant digital PDF download · 60-day guided routine · Answer Key included',
     featured: true,
@@ -140,7 +130,7 @@ export const PRODUCTS: Product[] = [
       'Created for intermediate learners ready to move toward natural, professional communication, this 60-day e-book pairs idiomatic and workplace vocabulary, nuanced grammar contrasts, 90-second speaking scenarios, and structured writing practice across 6 focused phases.',
     level: 'Intermediate to Advanced',
     category: 'single',
-    priceInr: ADVANCED_PRICE_INR,
+    priceInr: null,
     productType: 'Digital PDF',
     formatNote: 'Instant digital PDF download · 60-day communication routine · Answer Key included',
     featured: true,
@@ -221,9 +211,7 @@ export const PRODUCTS: Product[] = [
       'Includes both full 60-day PDF workbooks—60 Days to Better English and 60 Days to Advanced English Communication—so you can progress step by step from building your everyday foundation to expressing yourself with natural, professional confidence.',
     level: 'All Levels (Beginner to Advanced)',
     category: 'bundle',
-    priceInr: BUNDLE_PRICE_INR,
-    comparisonPriceInr: COMBINED_INDIVIDUAL_PRICE_INR,
-    savingsInr: BUNDLE_SAVINGS_INR,
+    priceInr: null,
     productType: 'Digital PDF',
     formatNote:
       'Instant download of both Digital PDF workbooks · 120 total days of structured practice',
@@ -273,7 +261,8 @@ export const PRODUCTS: Product[] = [
     faqs: [
       {
         question: 'How is the bundle price calculated?',
-        answer: `Buying both workbooks separately costs ₹${BASIC_PRICE_INR} + ₹${ADVANCED_PRICE_INR} = ₹${COMBINED_INDIVIDUAL_PRICE_INR}. The Complete Bundle includes both digital PDFs together for ₹${BUNDLE_PRICE_INR}.`,
+        answer:
+          'The Complete Bundle includes both digital PDF workbooks. Check the current workbook listing for its configured price and savings.',
       },
       {
         question: 'Do I receive two separate PDF files?',

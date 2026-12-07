@@ -1,18 +1,5 @@
 import type { FAQItem } from '@/types/product';
-import {
-  COMBINED_INDIVIDUAL_PRICE_INR,
-  formatInr,
-  getProductById,
-  getWorkbookConfigById,
-} from './products';
 import { SITE_CONFIG } from './site';
-
-const basic = getProductById('basic');
-const adv = getProductById('adv');
-const bundle = getProductById('bundle');
-const basicPrice = getWorkbookConfigById('basic')?.price ?? 0;
-const advancedPrice = getWorkbookConfigById('adv')?.price ?? 0;
-const bundlePrice = getWorkbookConfigById('bundle')?.price ?? 0;
 
 export const HOMEPAGE_FAQS: FAQItem[] = [
   {
@@ -48,7 +35,8 @@ export const HOMEPAGE_FAQS: FAQItem[] = [
   {
     id: 'buy-both',
     question: 'Can I purchase both workbooks together?',
-    answer: `Yes! The Complete English Workbook Bundle includes both PDF workbooks together for ${formatInr(bundle?.priceInr ?? bundlePrice)} instead of ${formatInr(COMBINED_INDIVIDUAL_PRICE_INR)} when purchased separately (${formatInr(basic?.priceInr ?? basicPrice)} + ${formatInr(adv?.priceInr ?? advancedPrice)}).`,
+    answer:
+      'Yes. The Complete English Workbook Bundle includes both PDF workbooks together. Visit the workbook listing for its current configured price.',
   },
   {
     id: 'download-problem',

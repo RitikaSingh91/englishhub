@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { ProductDetails } from '@/components/products/ProductDetails';
-import { getAllProducts } from '@/data/products';
+import { formatInr, getAllProducts } from '@/data/products';
 import { getPublishedProductBySlug, getPublishedProducts } from '@/lib/products/catalog';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
@@ -35,13 +36,17 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${product.title} (₹${product.priceInr})`,
+    title: isAvailablePriceInr(product.priceInr, product.currency)
+      ? `${product.title} (${formatInr(product.priceInr)})`
+      : product.title,
     description: product.longDescription,
     alternates: {
       canonical: `/workbooks/${product.slug}`,
     },
     openGraph: {
-      title: `${product.title} — ₹${product.priceInr} Digital PDF`,
+      title: isAvailablePriceInr(product.priceInr, product.currency)
+        ? `${product.title} — ${formatInr(product.priceInr)} Digital PDF`
+        : product.title,
       description: product.shortDescription,
       url: `/workbooks/${product.slug}`,
       ...(product.samplePreviewImage

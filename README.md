@@ -72,7 +72,7 @@ private/
     basic/
     intermediate/
     advanced/                   # Paid workbooks; excluded from Git
-products.json                   # Bootstrap configuration for the original storefront workbooks
+products.json                   # Editorial and sample-PDF defaults for the original workbooks
 prisma/
   schema.prisma                 # Complete 13+ table Neon PostgreSQL relational schema
   migrations/                   # SQL migrations
@@ -88,9 +88,9 @@ docs/
 
 The protected dashboard is available at `/admin`; sign in at `/admin/login`. The admin account is created by `prisma/seed.ts`. Set `SEED_ADMIN_EMAIL` (defaults to `ritikasingh9125@gmail.com`) and `SEED_ADMIN_PASSWORD` before seeding a new database, then use those values to sign in. Admins can update their password in **Settings** or request a one-hour email reset link at `/admin/forgot-password`.
 
-The dashboard uses Neon/Prisma records for products, orders, customers, payments, downloads, and coupons. Published Prisma product rows are the runtime source of truth for the storefront, checkout price, publication status, and PDF path. The root `products.json` bootstraps the original storefront workbooks and supplies their editorial presentation defaults; admin-created products are saved to the database and do not require editing JSON or redeploying.
+The dashboard uses Neon/Prisma records for products, orders, customers, payments, downloads, and coupons. Published Prisma product rows are the runtime source of truth for storefront pricing, publication status, and PDF paths. The root `products.json` supplies editorial and sample-PDF defaults only; it does not contain prices. Admin-created products are saved to the database and do not require editing JSON or redeploying.
 
-For a new database, configure `DATABASE_URL`, `DIRECT_URL`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` in the local environment, then run `npm run db:migrate` and `npm run db:seed`. For an existing database, review the additive admin-dashboard migration and apply it once with `npm run db:deploy` before using the new category, learning-level, and original-price fields. The database password is the value of `SEED_ADMIN_PASSWORD`—it is not stored in plaintext in the source code. Do not run migrations against production without reviewing the migration and taking a database backup.
+For a new database, configure `DATABASE_URL`, `DIRECT_URL`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` in the local environment, then run `npm run db:migrate` and `npm run db:seed`. Seeding a missing workbook also requires explicit `SEED_BASIC_PRICE_INR` / `SEED_BASIC_ORIGINAL_PRICE_INR`, `SEED_ADV_PRICE_INR` / `SEED_ADV_ORIGINAL_PRICE_INR`, and `SEED_BUNDLE_PRICE_INR` / `SEED_BUNDLE_ORIGINAL_PRICE_INR` values. Existing workbook prices are never changed by seeding. For an existing database, review the additive admin-dashboard migration and apply it once with `npm run db:deploy` before using the new category, learning-level, and original-price fields. The database password is the value of `SEED_ADMIN_PASSWORD`—it is not stored in plaintext in the source code. Do not run migrations against production without reviewing the migration and taking a database backup.
 
 ### PDF storage and visibility
 

@@ -11,6 +11,7 @@ import {
 } from '@/data/products';
 import { buildBreadcrumbJsonLd } from '@/lib/seo/structured-data';
 import { getPublishedProducts } from '@/lib/products/catalog';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 
 export const instant = false;
 export const metadata: Metadata = {
@@ -53,14 +54,23 @@ async function PublishedWorkbooks() {
   await connection();
   const products = await getPublishedProducts();
   const bundle = products.find((product) => product.isBundle);
-  const individualPrice = products.filter((product) => !product.isBundle).reduce((sum, product) => sum + product.priceInr, 0);
-
+  const individualProducts = products.filter((product) => !product.isBundle);
+  const individualPrice = individualProducts.every((product) =>
+    isAvailablePriceInr(product.priceInr, product.currency)
+  )
+    ? individualProducts.reduce(
+        (sum, product) => sum + (product.priceInr ?? 0),
+        0
+      )
+    : null;
   return (
     <section className="section">
       <div className="container">
         <WorkbooksIntro
           subtitle={
-            bundle
+            bundle &&
+            individualPrice !== null &&
+            isAvailablePriceInr(bundle.priceInr, bundle.currency)
               ? `Choose the workbook that matches your current English level, or save with the Complete Bundle at ${formatInr(bundle.priceInr)} instead of ${formatInr(individualPrice)} when buying the listed individual workbooks separately.`
               : 'Browse the current digital PDF workbooks available in the store.'
           }

@@ -5,7 +5,6 @@ import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { DownloadIcon } from '@/components/common/Icons';
 import { SectionHeading } from '@/components/common/SectionHeading';
 import { CTASection } from '@/components/home/CTASection';
-import { formatInr, getWorkbookConfigById } from '@/data/products';
 import { buildBreadcrumbJsonLd } from '@/lib/seo/structured-data';
 import styles from './page.module.css';
 
@@ -19,8 +18,6 @@ export const metadata: Metadata = {
 };
 
 export default function FreeResourcesPage() {
-  const basicBook = getWorkbookConfigById('basic');
-  const advancedBook = getWorkbookConfigById('adv');
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: 'Home', path: '/' },
     { name: 'Free Resources', path: '/free-resources' },
@@ -81,7 +78,7 @@ export default function FreeResourcesPage() {
                     href="/workbooks/basic-to-intermediate-english-workbook"
                     className="btn btn-outline"
                   >
-                    View Full Workbook ({formatInr(basicBook?.price ?? 0)})
+                    View Full Workbook
                   </Link>
                 </div>
               </div>
@@ -121,7 +118,7 @@ export default function FreeResourcesPage() {
                     href="/workbooks/intermediate-to-advanced-english-workbook"
                     className="btn btn-outline"
                   >
-                    View Full Workbook ({formatInr(advancedBook?.price ?? 0)})
+                    View Full Workbook
                   </Link>
                 </div>
               </div>

@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     const pdfFileKey = typeof raw.pdfFileKey === 'string' ? raw.pdfFileKey : '';
     const price = Number(body.price);
     const originalPrice = Number(body.originalPrice);
-    if (!productName || productName.length > 180 || !slug || slug.length > 180 || !description || description.length > 2000 || !pdfFileKey || !Number.isFinite(price) || price < 0 || !Number.isFinite(originalPrice) || originalPrice < price) {
+    if (!productName || productName.length > 180 || !slug || slug.length > 180 || !description || description.length > 2000 || !pdfFileKey || !Number.isFinite(price) || price <= 0 || !Number.isFinite(originalPrice) || originalPrice < price) {
       return NextResponse.json({ error: 'Enter a name, description, PDF file, valid prices, and an original price no lower than the selling price.' }, { status: 400 });
     }
     if (!isValidPrivatePdfKey(pdfFileKey)) {

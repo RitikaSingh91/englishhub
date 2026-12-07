@@ -109,7 +109,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     const sellingPrice = Number(raw.price ?? currentProduct.price);
     const originalPrice = Number(raw.originalPrice ?? currentProduct.originalPrice);
-    if ((raw.price !== undefined || raw.originalPrice !== undefined) && (!Number.isFinite(sellingPrice) || sellingPrice < 0 || !Number.isFinite(originalPrice) || originalPrice < sellingPrice)) {
+    if ((raw.price !== undefined || raw.originalPrice !== undefined) && (!Number.isFinite(sellingPrice) || sellingPrice <= 0 || !Number.isFinite(originalPrice) || originalPrice < sellingPrice)) {
       return NextResponse.json({ error: 'Original price must be at least the selling price.' }, { status: 400 });
     }
     if (raw.price !== undefined) {

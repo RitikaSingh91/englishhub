@@ -3,6 +3,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { createPortal } from 'react-dom';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { CloseIcon } from '@/components/common/Icons';
 import { PRIMARY_NAV_LINKS } from '@/data/navigation';
@@ -43,7 +44,9 @@ export function MobileMenuDrawer({
       };
     } else if (wasOpenRef.current) {
       wasOpenRef.current = false;
-      triggerRef.current?.focus();
+      if (triggerRef.current?.getClientRects().length) {
+        triggerRef.current.focus();
+      }
     }
   }, [isOpen, triggerRef]);
 
@@ -88,7 +91,7 @@ export function MobileMenuDrawer({
     return null;
   }
 
-  return (
+  return createPortal(
     <div className={styles.overlay} role="presentation">
       <div
         className={styles.backdrop}
@@ -165,6 +168,7 @@ export function MobileMenuDrawer({
           </Link>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

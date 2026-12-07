@@ -1,10 +1,10 @@
-import { getAllProducts } from '@/data/products';
 import type {
   CheckoutItemInput,
   CustomerDetails,
   OrderRecoveryRequest,
 } from '@/types/order';
 import type { Product } from '@/types/product';
+import { isAvailablePriceInr } from '@/lib/products/pricing';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,9 +54,9 @@ export function validateCustomerDetails(input: unknown): {
   };
 }
 
-export function validateAndResolveCheckoutItems(input: unknown, catalog: Product[] = getAllProducts()): {
+export function validateAndResolveCheckoutItems(input: unknown, catalog: Product[]): {
   valid: boolean;
-  resolved?: { product: Product; quantity: number }[];
+  resolved?: { product: Product & { priceInr: number }; quantity: number }[];
   error?: string;
 } {
   if (!Array.isArray(input) || input.length === 0) {
@@ -95,15 +95,30 @@ export function validateAndResolveCheckoutItems(input: unknown, catalog: Product
     if (!product) {
       return { valid: false, error: `Unknown product: ${slug}` };
     }
+    if (!isAvailablePriceInr(product.priceInr, product.currency)) {
+      return {
+        valid: false,
+        error: 'One or more workbooks have an unavailable price. Please contact support.',
+      };
+    }
 
     merged.set(product.slug, (merged.get(product.slug) ?? 0) + qty);
   }
 
-  const resolved: { product: Product; quantity: number }[] = [];
+  const resolved: {
+    product: Product & { priceInr: number };
+    quantity: number;
+  }[] = [];
   for (const [slug, quantity] of merged.entries()) {
     const product = catalog.find((candidate) => candidate.slug === slug);
     if (product) {
-      resolved.push({ product, quantity });
+      if (!isAvailablePriceInr(product.priceInr, product.currency)) {
+        return {
+          valid: false,
+          error: 'One or more workbooks have an unavailable price. Please contact support.',
+        };
+      }
+      resolved.push({ product: { ...product, priceInr: product.priceInr }, quantity });
     }
   }
 

@@ -25,7 +25,7 @@ export interface Product {
   level: LearningLevel;
   subjectCategory?: string;
   category: 'single' | 'bundle';
-  priceInr: number;
+  priceInr: number | null;
   currency?: string;
   comparisonPriceInr?: number;
   savingsInr?: number;
