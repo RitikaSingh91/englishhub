@@ -1,83 +1,70 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config();
+import { lookup } from 'node:dns/promises';
 import { PrismaNeon } from '@prisma/adapter-neon';
-import { PrismaClient, ProductStatus } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
-const connectionString = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
+const connectionString = process.env.DATABASE_URL?.trim();
 
 if (!connectionString) {
-  throw new Error('DATABASE_URL is missing in .env.local.');
+  console.error('Database health check failed: DATABASE_URL is not configured.');
+  process.exit(1);
 }
 
-const adapter = new PrismaNeon({ connectionString });
-const prisma = new PrismaClient({ adapter });
-
-async function runDatabaseChecks() {
-  console.log('Testing Neon PostgreSQL connection and relational queries...');
-
-  await prisma.$queryRaw`SELECT 1 AS ok`;
-  console.log('1. Database connectivity: OK');
-
-  const products = await prisma.product.findMany({
-    where: { status: ProductStatus.PUBLISHED },
-    include: {
-      bundleComponents: {
-        include: { product: true },
-      },
-    },
-    orderBy: { price: 'asc' },
-  });
-
-  console.log(
-    `2. Active products (${products.length}):`,
-    products.map((p) => `${p.slug} (₹${p.price})`)
-  );
-
-  const [
-    userCount,
-    addressCount,
-    orderCount,
-    paymentCount,
-    downloadCount,
-    contactCount,
-    subscriberCount,
-    reviewCount,
-    couponCount,
-    adminCount,
-  ] = await Promise.all([
-    prisma.user.count(),
-    prisma.customerAddress.count(),
-    prisma.order.count(),
-    prisma.payment.count(),
-    prisma.digitalDownload.count(),
-    prisma.contactMessage.count(),
-    prisma.newsletterSubscriber.count(),
-    prisma.review.count(),
-    prisma.coupon.count(),
-    prisma.adminUser.count(),
-  ]);
-
-  console.log('3. Table row counts:', {
-    users: userCount,
-    customer_addresses: addressCount,
-    products: products.length,
-    orders: orderCount,
-    payments: paymentCount,
-    digital_downloads: downloadCount,
-    contact_messages: contactCount,
-    newsletter_subscribers: subscriberCount,
-    reviews: reviewCount,
-    coupons: couponCount,
-    admin_users: adminCount,
-  });
+let databaseHostname: string;
+try {
+  const parsedUrl = new URL(connectionString);
+  if (
+    !['postgres:', 'postgresql:'].includes(parsedUrl.protocol) ||
+    !parsedUrl.hostname
+  ) {
+    throw new Error('Invalid database URL.');
+  }
+  databaseHostname = parsedUrl.hostname;
+} catch {
+  console.error('Database health check failed: DATABASE_URL is not a valid PostgreSQL URL.');
+  process.exit(1);
 }
 
-runDatabaseChecks()
-  .catch((err) => {
-    console.error('Database verification failed:', err);
-    process.exit(1);
-  })
-  .finally(async () => {
+function getSafeErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object' || !('code' in error)) return undefined;
+  return typeof error.code === 'string' ? error.code : undefined;
+}
+
+async function runDatabaseHealthCheck() {
+  try {
+    await lookup(databaseHostname);
+  } catch (error) {
+    const code = getSafeErrorCode(error);
+    console.error(
+      `Database hostname DNS lookup failed${code ? ` (${code})` : ''}. Check local DNS/network connectivity.`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const adapter = new PrismaNeon({ connectionString });
+  const prisma = new PrismaClient({ adapter });
+
+  try {
+    const result = await prisma.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`;
+    if (result[0]?.ok !== 1) {
+      console.error('Database health check failed: SELECT 1 returned an unexpected result.');
+      process.exitCode = 1;
+      return;
+    }
+
+    console.log('Database health check passed (SELECT 1).');
+  } catch (error) {
+    const code = getSafeErrorCode(error);
+    console.error(
+      `Database health check failed${code ? ` (${code})` : ''}. Check Neon connectivity and database configuration.`
+    );
+    process.exitCode = 1;
+  } finally {
     await prisma.$disconnect();
-  });
+  }
+}
+
+void runDatabaseHealthCheck();

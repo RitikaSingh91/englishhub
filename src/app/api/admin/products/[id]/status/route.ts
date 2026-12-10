@@ -14,6 +14,7 @@ import {
   downloadWorkbookPdf,
   InvalidWorkbookPdfError,
   WorkbookPdfNotFoundError,
+  WorkbookStorageAccessError,
   WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
@@ -31,6 +32,31 @@ class LifecycleRequestError extends Error {
   ) {
     super(message);
   }
+}
+
+type BundleComponentProduct = {
+  id: string;
+  status: ProductStatus;
+  productType: ProductType;
+  skillLevel: string;
+  pdfFileKey: string;
+};
+
+function getBundleComponentSignature(
+  components: { product: BundleComponentProduct }[]
+): string {
+  return components
+    .map(({ product }) =>
+      [
+        product.id,
+        product.status,
+        product.productType,
+        product.skillLevel,
+        product.pdfFileKey,
+      ].join(':')
+    )
+    .sort()
+    .join('|');
 }
 
 export async function POST(
@@ -74,7 +100,17 @@ export async function POST(
         skillLevel: true,
         pdfFileKey: true,
         bundleComponents: {
-          select: { product: { select: { status: true } } },
+          select: {
+            product: {
+              select: {
+                id: true,
+                status: true,
+                productType: true,
+                skillLevel: true,
+                pdfFileKey: true,
+              },
+            },
+          },
         },
       },
     });
@@ -103,24 +139,21 @@ export async function POST(
         );
       }
 
-      if (
-        current.productType !== ProductType.BUNDLE_PDF &&
-        !isPrivatePdfKeyForLevel(current.pdfFileKey, current.skillLevel)
-      ) {
-        return NextResponse.json(
-          { error: 'Upload a valid PDF to the matching learning-level folder before publishing.' },
-          { status: 400 }
-        );
-      }
-
-      if (current.productType !== ProductType.BUNDLE_PDF) {
-        const pdf = await downloadWorkbookPdf(current.pdfFileKey);
-        if (pdf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      const filesToVerify = current.productType === ProductType.BUNDLE_PDF
+        ? current.bundleComponents.map(({ product }) => product)
+        : [current];
+      for (const file of filesToVerify) {
+        if (!isPrivatePdfKeyForLevel(file.pdfFileKey, file.skillLevel)) {
           return NextResponse.json(
-            { error: 'The stored workbook file is not a valid PDF.' },
+            {
+              error: current.productType === ProductType.BUNDLE_PDF
+                ? 'An included workbook PDF is not in its matching private learning-level folder.'
+                : 'Upload a valid PDF to the matching learning-level folder before publishing.',
+            },
             { status: 400 }
           );
         }
+        await downloadWorkbookPdf(file.pdfFileKey);
       }
     }
 
@@ -135,7 +168,17 @@ export async function POST(
           skillLevel: true,
           pdfFileKey: true,
           bundleComponents: {
-            select: { product: { select: { status: true } } },
+            select: {
+              product: {
+                select: {
+                  id: true,
+                  status: true,
+                  productType: true,
+                  skillLevel: true,
+                  pdfFileKey: true,
+                },
+              },
+            },
           },
         },
       });
@@ -146,9 +189,13 @@ export async function POST(
       const next = transitionProductStatus(latest, action);
       if (
         !next ||
+        latest.status !== current.status ||
+        latest.archivedFromStatus !== current.archivedFromStatus ||
         latest.pdfFileKey !== current.pdfFileKey ||
         latest.productType !== current.productType ||
-        latest.skillLevel !== current.skillLevel
+        latest.skillLevel !== current.skillLevel ||
+        getBundleComponentSignature(latest.bundleComponents) !==
+          getBundleComponentSignature(current.bundleComponents)
       ) {
         throw new LifecycleRequestError(
           'The product changed while this action was being processed. Refresh and try again.',
@@ -169,7 +216,14 @@ export async function POST(
       }
 
       const result = await tx.product.updateMany({
-        where: { id, status: latest.status, pdfFileKey: latest.pdfFileKey },
+        where: {
+          id,
+          status: latest.status,
+          archivedFromStatus: latest.archivedFromStatus,
+          pdfFileKey: latest.pdfFileKey,
+          productType: latest.productType,
+          skillLevel: latest.skillLevel,
+        },
         data: next,
       });
       if (result.count !== 1) {
@@ -181,7 +235,7 @@ export async function POST(
       return { slug: latest.slug, ...next };
     });
 
-    revalidateProductPages(current.slug);
+    revalidateProductPages(current.slug, updated.slug);
     return NextResponse.json({ product: updated });
   } catch (error) {
     if (error instanceof LifecycleRequestError) {
@@ -191,10 +245,21 @@ export async function POST(
       );
     }
     if (error instanceof WorkbookStorageConfigurationError) {
+      console.error(
+        'Product lifecycle update requires workbook storage configuration:',
+        error.configurationIssues
+      );
       return NextResponse.json(
-        { error: 'Private workbook storage is not configured.' },
+        { error: error.message },
         { status: 503 }
       );
+    }
+    if (error instanceof WorkbookStorageAccessError) {
+      console.error(
+        'Product lifecycle update lacks private workbook storage permission:',
+        error.permission
+      );
+      return NextResponse.json({ error: error.message }, { status: 503 });
     }
     if (error instanceof WorkbookPdfNotFoundError) {
       return NextResponse.json(

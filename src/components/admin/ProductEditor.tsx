@@ -179,10 +179,10 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
           });
           if (!cleanup.ok) {
             const result = await cleanup.json() as { error?: string };
-            message += ` The uploaded PDF remains in the public directory because cleanup was blocked: ${result.error ?? 'please retry cleanup later.'}`;
+            message += ` The uploaded PDF remains in private workbook storage because cleanup was blocked: ${result.error ?? 'please retry cleanup later.'}`;
           }
         } catch {
-          message += ' The uploaded PDF remains in the public directory because cleanup could not be reached; retry cleanup later.';
+          message += ' The uploaded PDF remains in private workbook storage because cleanup could not be reached; retry cleanup later.';
         }
       }
       setError(message);

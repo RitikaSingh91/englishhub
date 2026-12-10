@@ -2,6 +2,7 @@ import 'server-only';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -11,6 +12,7 @@ import {
   isValidPrivatePdfKey,
   MAX_PDF_UPLOAD_BYTES,
 } from '@/lib/products/learning-level';
+import { getWorkbookStorageConfigurationIssues } from './workbook-storage-config';
 
 export class WorkbookPdfNotFoundError extends Error {
   constructor() {
@@ -27,9 +29,22 @@ export class InvalidWorkbookPdfError extends Error {
 }
 
 export class WorkbookStorageConfigurationError extends Error {
-  constructor() {
-    super('Private workbook storage is not configured.');
+  constructor(readonly configurationIssues: string[] = []) {
+    super(
+      configurationIssues.length
+        ? `Private workbook storage is not configured. Configure ${configurationIssues.join(', ')} in the server-side environment.`
+        : 'Private workbook storage is not configured.'
+    );
     this.name = 'WorkbookStorageConfigurationError';
+  }
+}
+
+export class WorkbookStorageAccessError extends Error {
+  constructor(readonly permission: 's3:GetObject' | 's3:PutObject' | 's3:DeleteObject') {
+    super(
+      `Private workbook storage denied this operation. Verify WORKBOOK_STORAGE_BUCKET and grant ${permission} to the server-side storage credentials for workbook objects.`
+    );
+    this.name = 'WorkbookStorageAccessError';
   }
 }
 
@@ -37,16 +52,61 @@ type StorageDriver = 'local' | 's3';
 
 let s3Client: S3Client | undefined;
 
+function isStorageAccessDenied(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (
+    error.name === 'AccessDenied' ||
+    error.name === 'Forbidden' ||
+    error.name === 'InvalidAccessKeyId' ||
+    error.name === 'SignatureDoesNotMatch' ||
+    error.name === 'NoSuchBucket'
+  ) {
+    return true;
+  }
+  if (!('$metadata' in error)) return false;
+  const metadata = error.$metadata;
+  return Boolean(
+    metadata &&
+      typeof metadata === 'object' &&
+      'httpStatusCode' in metadata &&
+      metadata.httpStatusCode === 403
+  );
+}
+
+function getS3StatusCode(error: unknown): number | undefined {
+  if (!(error instanceof Error) || !('$metadata' in error)) return undefined;
+  const metadata = error.$metadata;
+  return metadata &&
+    typeof metadata === 'object' &&
+    'httpStatusCode' in metadata &&
+    typeof metadata.httpStatusCode === 'number'
+    ? metadata.httpStatusCode
+    : undefined;
+}
+
+function isS3ObjectNotFound(error: unknown): boolean {
+  if (!(error instanceof Error) || error.name === 'NoSuchBucket') return false;
+  return error.name === 'NoSuchKey' ||
+    error.name === 'NotFound' ||
+    getS3StatusCode(error) === 404;
+}
+
 function getStorageDriver(): StorageDriver {
   const configured = process.env.WORKBOOK_STORAGE_DRIVER?.trim().toLowerCase();
   const driver = configured || (process.env.NODE_ENV === 'production' ? 's3' : 'local');
+  const issues = getWorkbookStorageConfigurationIssues();
+  if (issues.length) throw new WorkbookStorageConfigurationError(issues);
   if (driver === 'local' || driver === 's3') return driver;
-  throw new WorkbookStorageConfigurationError();
+  throw new WorkbookStorageConfigurationError([
+    'WORKBOOK_STORAGE_DRIVER (set to "local" or "s3")',
+  ]);
 }
 
 function getBucketName(): string {
   const bucket = process.env.WORKBOOK_STORAGE_BUCKET?.trim();
-  if (!bucket) throw new WorkbookStorageConfigurationError();
+  if (!bucket) {
+    throw new WorkbookStorageConfigurationError(['WORKBOOK_STORAGE_BUCKET']);
+  }
   return bucket;
 }
 
@@ -57,7 +117,12 @@ function getS3Client(): S3Client {
   const accessKeyId = process.env.WORKBOOK_STORAGE_ACCESS_KEY_ID?.trim();
   const secretAccessKey = process.env.WORKBOOK_STORAGE_SECRET_ACCESS_KEY?.trim();
   if (!region || !accessKeyId || !secretAccessKey) {
-    throw new WorkbookStorageConfigurationError();
+    const missingVariables = [
+      !region ? 'WORKBOOK_STORAGE_REGION' : '',
+      !accessKeyId ? 'WORKBOOK_STORAGE_ACCESS_KEY_ID' : '',
+      !secretAccessKey ? 'WORKBOOK_STORAGE_SECRET_ACCESS_KEY' : '',
+    ].filter(Boolean);
+    throw new WorkbookStorageConfigurationError(missingVariables);
   }
 
   const endpoint = process.env.WORKBOOK_STORAGE_ENDPOINT?.trim();
@@ -96,6 +161,37 @@ function verifyPdf(bytes: Uint8Array): Buffer {
   return buffer;
 }
 
+export async function verifyWorkbookPdfAccessible(fileKey: string): Promise<void> {
+  if (!isValidPrivatePdfKey(fileKey)) {
+    throw new Error('Workbook key is not a valid private PDF key.');
+  }
+
+  if (getStorageDriver() === 'local') {
+    try {
+      await fs.access(getLocalPath(fileKey));
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        throw new WorkbookPdfNotFoundError();
+      }
+      throw error;
+    }
+    return;
+  }
+
+  try {
+    await getS3Client().send(new HeadObjectCommand({
+      Bucket: getBucketName(),
+      Key: fileKey,
+    }));
+  } catch (error) {
+    if (isS3ObjectNotFound(error)) throw new WorkbookPdfNotFoundError();
+    if (isStorageAccessDenied(error)) {
+      throw new WorkbookStorageAccessError('s3:GetObject');
+    }
+    throw error;
+  }
+}
+
 export async function downloadWorkbookPdf(
   fileKey: string
 ): Promise<Buffer> {
@@ -122,17 +218,11 @@ export async function downloadWorkbookPdf(
       if (!response.Body) throw new WorkbookPdfNotFoundError();
       bytes = verifyPdf(await response.Body.transformToByteArray());
     } catch (error) {
-      if (
-        error instanceof WorkbookPdfNotFoundError ||
-        (error instanceof Error &&
-          ('name' in error && error.name === 'NoSuchKey' ||
-            '$metadata' in error &&
-              typeof error.$metadata === 'object' &&
-              error.$metadata !== null &&
-              'httpStatusCode' in error.$metadata &&
-              error.$metadata.httpStatusCode === 404))
-      ) {
+      if (error instanceof WorkbookPdfNotFoundError || isS3ObjectNotFound(error)) {
         throw new WorkbookPdfNotFoundError();
+      }
+      if (isStorageAccessDenied(error)) {
+        throw new WorkbookStorageAccessError('s3:GetObject');
       }
       throw error;
     }
@@ -157,14 +247,21 @@ export async function saveWorkbookPdf(
     return;
   }
 
-  await getS3Client().send(new PutObjectCommand({
-    Bucket: getBucketName(),
-    Key: fileKey,
-    Body: pdf,
-    ContentType: 'application/pdf',
-    CacheControl: 'private, no-store',
-    IfNoneMatch: '*',
-  }));
+  try {
+    await getS3Client().send(new PutObjectCommand({
+      Bucket: getBucketName(),
+      Key: fileKey,
+      Body: pdf,
+      ContentType: 'application/pdf',
+      CacheControl: 'private, no-store',
+      IfNoneMatch: '*',
+    }));
+  } catch (error) {
+    if (isStorageAccessDenied(error)) {
+      throw new WorkbookStorageAccessError('s3:PutObject');
+    }
+    throw error;
+  }
 }
 
 export async function deleteWorkbookPdf(fileKey: string): Promise<void> {
@@ -184,8 +281,15 @@ export async function deleteWorkbookPdf(fileKey: string): Promise<void> {
     return;
   }
 
-  await getS3Client().send(new DeleteObjectCommand({
-    Bucket: getBucketName(),
-    Key: fileKey,
-  }));
+  try {
+    await getS3Client().send(new DeleteObjectCommand({
+      Bucket: getBucketName(),
+      Key: fileKey,
+    }));
+  } catch (error) {
+    if (isStorageAccessDenied(error)) {
+      throw new WorkbookStorageAccessError('s3:DeleteObject');
+    }
+    throw error;
+  }
 }

@@ -39,6 +39,7 @@ src/
       orders/links/route.ts          # Issues 10-min expiring download tokens in Neon
       orders/recover/route.ts        # Verifies email + order/payment ID before restoring access
       downloads/route.ts             # Checks paid entitlement & streams configured workbook PDFs
+      health/database/route.ts       # Server-side SELECT 1 health check; returns status only
   components/
     layout/                     # Header, Footer
     navigation/                 # DesktopNavigation, MobileNavigation, MobileMenuDrawer
@@ -77,7 +78,7 @@ prisma/
   schema.prisma                 # Complete 13+ table Neon PostgreSQL relational schema
   migrations/                   # SQL migrations
   seed.ts                       # Initial workbook, bundle, coupon, and admin seed
-  test-db.ts                    # Connectivity & table verification script
+  test-db.ts                    # Safe DATABASE_URL + SELECT 1 health check
 docs/
   NEON_DATABASE_GUIDE.md        # Complete Neon + Prisma setup, security, and backup guide
 ```
@@ -91,6 +92,8 @@ The protected dashboard is available at `/admin`; sign in at `/admin/login`. The
 The dashboard uses Neon/Prisma records for products, orders, customers, payments, downloads, and coupons. Published Prisma product rows are the runtime source of truth for storefront pricing, publication status, and PDF paths. The root `products.json` supplies editorial and sample-PDF defaults only; it does not contain prices. Admin-created products are saved to the database and do not require editing JSON or redeploying.
 
 For a new database, configure `DATABASE_URL`, `DIRECT_URL`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` in the local environment, then run `npm run db:migrate` and `npm run db:seed`. Seeding a missing workbook also requires explicit `SEED_BASIC_PRICE_INR` / `SEED_BASIC_ORIGINAL_PRICE_INR`, `SEED_ADV_PRICE_INR` / `SEED_ADV_ORIGINAL_PRICE_INR`, and `SEED_BUNDLE_PRICE_INR` / `SEED_BUNDLE_ORIGINAL_PRICE_INR` values. Existing workbook prices are never changed by seeding. For an existing database, review the additive admin-dashboard migration and apply it once with `npm run db:deploy` before using the new category, learning-level, and original-price fields. The database password is the value of `SEED_ADMIN_PASSWORD`—it is not stored in plaintext in the source code. Do not run migrations against production without reviewing the migration and taking a database backup.
+
+Run `npm run db:test` to resolve the runtime `DATABASE_URL` hostname and execute only `SELECT 1`; the check does not query or print customer, product, or credential data. `GET /api/health/database` provides the same safe status-only check in a deployed environment. Local `.env.local` values are not copied to Vercel: configure the pooled `DATABASE_URL` separately in Vercel's server-side environment settings and redeploy.
 
 ### PDF storage and visibility
 
@@ -109,7 +112,7 @@ Required production storage settings:
 - `WORKBOOK_STORAGE_SECRET_ACCESS_KEY`
 - Optional S3-compatible provider settings: `WORKBOOK_STORAGE_ENDPOINT` and `WORKBOOK_STORAGE_FORCE_PATH_STYLE`
 
-The bucket must remain private, with credentials scoped to the workbook objects. For existing local PDFs, first review `npm run db:migrate-workbook-storage` and apply the database key migration with `npm run db:migrate-workbook-storage -- --apply`. Then configure the production storage credentials and run `npm run storage:migrate-to-s3`; the script preserves local copies. Back up the database before applying path changes.
+The bucket must remain private, with credentials scoped to the `workbooks/pdf/*` objects. The runtime needs `s3:GetObject` to verify, preview, and deliver PDFs; `s3:PutObject` to upload; and `s3:DeleteObject` only to clean up unreferenced uploads. It does not need public access or bucket listing. If an admin publish or upload request reports missing storage configuration, its response lists the exact missing environment variable names (never their values); access-denied responses identify the required object permission. Add the settings as server-side environment variables and redeploy. Do not set `WORKBOOK_STORAGE_DRIVER=local` in production because serverless filesystems are not durable. For existing local PDFs, first review `npm run db:migrate-workbook-storage` and apply the database key migration with `npm run db:migrate-workbook-storage -- --apply`. Then configure the production storage credentials and run `npm run storage:migrate-to-s3`; the script preserves local copies. Back up the database before applying path changes.
 
 ### Current data-model limits
 

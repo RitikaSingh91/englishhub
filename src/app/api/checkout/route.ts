@@ -9,9 +9,16 @@ import {
 import { getPrisma, isDatabaseConfigured } from '@/lib/db/prisma';
 import { getPublishedProductsForCheckout } from '@/lib/products/catalog';
 import { areBundleComponentsPublished } from '@/lib/products/lifecycle';
+import { getProductPdfMappings } from '@/lib/products/pdf-mapping';
 import { isAvailablePriceInr, toPaise } from '@/lib/products/pricing';
 import { generateOrderNumber } from '@/lib/orders/fulfillment';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
+import {
+  verifyWorkbookPdfAccessible,
+  WorkbookPdfNotFoundError,
+  WorkbookStorageAccessError,
+  WorkbookStorageConfigurationError,
+} from '@/lib/storage/workbook-pdfs';
 import {
   getRazorpayClient,
   getRazorpayPublicKeyId,
@@ -22,6 +29,37 @@ import {
 } from '@/lib/validation/order';
 
 class UnavailableCheckoutProductError extends Error {}
+
+type CheckoutStorageProduct = {
+  id: string;
+  slug: string;
+  productName: string;
+  productType: ProductType;
+  pdfFileKey: string;
+  bundleComponents: {
+    product: {
+      id: string;
+      productName: string;
+      slug: string;
+      pdfFileKey: string;
+      status: ProductStatus;
+    };
+  }[];
+};
+
+function getProductStorageSignature(product: CheckoutStorageProduct): string {
+  return JSON.stringify({
+    productType: product.productType,
+    pdfFileKey: product.pdfFileKey,
+    bundleComponents: product.bundleComponents
+      .map(({ product: component }) => [
+        component.id,
+        component.status,
+        component.pdfFileKey,
+      ])
+      .sort(([firstId], [secondId]) => firstId.localeCompare(secondId)),
+  });
+}
 
 function getSafeErrorMessage(error: unknown): string {
   let message = error instanceof Error ? error.message : 'Unknown error';
@@ -103,6 +141,54 @@ export async function POST(request: Request) {
 
     const resolvedItems = itemsCheck.resolved;
     const customer = customerCheck.data;
+    const prisma = getPrisma();
+    const storageProducts = await prisma.product.findMany({
+      where: {
+        slug: { in: resolvedItems.map((item) => item.product.slug) },
+        status: ProductStatus.PUBLISHED,
+      },
+      select: {
+        id: true,
+        slug: true,
+        productName: true,
+        productType: true,
+        pdfFileKey: true,
+        bundleComponents: {
+          select: {
+            product: {
+              select: {
+                id: true,
+                productName: true,
+                slug: true,
+                pdfFileKey: true,
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    const storageProductsBySlug = new Map(
+      storageProducts.map((product) => [product.slug, product])
+    );
+    for (const slug of new Set(resolvedItems.map((item) => item.product.slug))) {
+      const product = storageProductsBySlug.get(slug);
+      if (
+        !product ||
+        (product.productType === ProductType.BUNDLE_PDF &&
+          !areBundleComponentsPublished(
+            product.bundleComponents.map(({ product: component }) => component.status)
+          ))
+      ) {
+        throw new UnavailableCheckoutProductError(
+          'One or more workbooks are no longer available. Refresh your cart.'
+        );
+      }
+      for (const file of getProductPdfMappings(product)) {
+        await verifyWorkbookPdfAccessible(file.filePath);
+      }
+    }
+
     const currencies = resolvedItems.map(
       (item) => item.product.currency ?? 'INR'
     );
@@ -161,7 +247,6 @@ export async function POST(request: Request) {
 
     const claimToken = generateOpaqueToken();
     const claimTokenHash = hashToken(claimToken);
-    const prisma = getPrisma();
 
     await prisma.$transaction(async (tx) => {
       const databaseProducts = await tx.product.findMany({
@@ -172,9 +257,21 @@ export async function POST(request: Request) {
         select: {
           id: true,
           slug: true,
+          productName: true,
           productType: true,
+          pdfFileKey: true,
           bundleComponents: {
-            select: { product: { select: { status: true } } },
+            select: {
+              product: {
+                select: {
+                  id: true,
+                  productName: true,
+                  slug: true,
+                  status: true,
+                  pdfFileKey: true,
+                },
+              },
+            },
           },
         },
       });
@@ -184,6 +281,21 @@ export async function POST(request: Request) {
           product.bundleComponents.map(({ product: component }) => component.status)
         )
       );
+      const changedStorageReferences = resolvedItems.some((item) => {
+        const latest = availableProducts.find(
+          (product) => product.slug === item.product.slug
+        );
+        const verified = storageProductsBySlug.get(item.product.slug);
+        return !latest ||
+          !verified ||
+          getProductStorageSignature(latest) !==
+            getProductStorageSignature(verified);
+      });
+      if (changedStorageReferences) {
+        throw new UnavailableCheckoutProductError(
+          'A workbook changed while checkout was starting. Refresh your cart and try again.'
+        );
+      }
       const dbProducts = new Map(
         availableProducts.map((product) => [product.slug, product.id])
       );
@@ -253,6 +365,30 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof UnavailableCheckoutProductError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof WorkbookStorageConfigurationError) {
+      console.error(
+        'Checkout blocked because private workbook storage is not configured:',
+        error.configurationIssues
+      );
+      return NextResponse.json(
+        { error: 'Digital workbook delivery is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
+    if (error instanceof WorkbookStorageAccessError) {
+      console.error('Checkout blocked by private workbook storage permission:', error.permission);
+      return NextResponse.json(
+        { error: 'Digital workbook delivery is temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
+    if (error instanceof WorkbookPdfNotFoundError) {
+      console.error('Checkout blocked because a published workbook PDF is missing.');
+      return NextResponse.json(
+        { error: 'One or more workbooks are temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
     }
     const safeMessage = getSafeErrorMessage(error);
     console.error('Checkout creation error:', safeMessage);

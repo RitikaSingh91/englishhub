@@ -12,6 +12,7 @@ import {
   downloadWorkbookPdf,
   InvalidWorkbookPdfError,
   WorkbookPdfNotFoundError,
+  WorkbookStorageAccessError,
   WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
@@ -38,8 +39,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       },
     });
   } catch (error) {
+    if (error instanceof WorkbookStorageAccessError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: 'Private workbook storage is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: error.message }, { status: 503 });
     }
     if (
       error instanceof WorkbookPdfNotFoundError ||
@@ -190,8 +194,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     revalidateProductPages(currentProduct.slug, product.slug);
     return NextResponse.json({ product });
   } catch (error) {
+    if (error instanceof WorkbookStorageAccessError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: 'Private workbook storage is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: error.message }, { status: 503 });
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json({ error: 'A product with this title or slug already exists.' }, { status: 409 });

@@ -11,6 +11,7 @@ import {
 import {
   deleteWorkbookPdf,
   saveWorkbookPdf,
+  WorkbookStorageAccessError,
   WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
@@ -47,9 +48,12 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof WorkbookStorageConfigurationError) {
       return NextResponse.json(
-        { error: 'Private workbook storage is not configured for this deployment.' },
+        { error: error.message },
         { status: 503 }
       );
+    }
+    if (error instanceof WorkbookStorageAccessError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
     }
     if (
       error instanceof Error &&
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
       (error.code === 'EROFS' || error.code === 'EACCES')
     ) {
       return NextResponse.json(
-        { error: 'The deployed public directory is not writable; uploads require a writable application filesystem.' },
+        { error: 'The configured local private workbook storage is not writable.' },
         { status: 503 }
       );
     }
@@ -92,6 +96,12 @@ export async function DELETE(request: Request) {
     await deleteWorkbookPdf(fileKey);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof WorkbookStorageConfigurationError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+    if (error instanceof WorkbookStorageAccessError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error('Admin PDF cleanup error:', error);
     return NextResponse.json({ error: 'Unable to clean up the unreferenced PDF.' }, { status: 500 });
   }

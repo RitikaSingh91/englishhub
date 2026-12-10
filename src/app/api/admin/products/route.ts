@@ -13,6 +13,7 @@ import {
   downloadWorkbookPdf,
   InvalidWorkbookPdfError,
   WorkbookPdfNotFoundError,
+  WorkbookStorageAccessError,
   WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
@@ -150,8 +151,11 @@ export async function POST(request: Request) {
     revalidateProductPages(product.slug);
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
+    if (error instanceof WorkbookStorageAccessError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: 'Private workbook storage is not configured.' }, { status: 503 });
+      return NextResponse.json({ error: error.message }, { status: 503 });
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json(

@@ -7,6 +7,7 @@ import { isValidPrivatePdfKey } from '@/lib/products/learning-level';
 import {
   downloadWorkbookPdf,
   WorkbookPdfNotFoundError,
+  WorkbookStorageAccessError,
   WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
@@ -164,7 +165,21 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof WorkbookStorageAccessError) {
+      console.error(
+        'Secure PDF delivery storage permission denied:',
+        error.permission
+      );
+      return NextResponse.json(
+        { error: 'The purchased workbook is temporarily unavailable. Please contact support.' },
+        { status: 503 }
+      );
+    }
     if (error instanceof WorkbookStorageConfigurationError) {
+      console.error(
+        'Secure PDF delivery requires workbook storage configuration:',
+        error.configurationIssues
+      );
       return NextResponse.json(
         { error: 'Private workbook storage is not configured. Please contact support.' },
         { status: 503 }

@@ -52,9 +52,19 @@ npm run db:deploy
 # 4. Seed the workbook products, bundle relationships, and admin user
 npm run db:seed
 
-# 5. Test live Neon connectivity and query all tables
+# 5. Test the configured runtime database connection
 npm run db:test
 ```
+
+`npm run db:test` uses only `DATABASE_URL`, checks DNS resolution, and runs
+`SELECT 1`. It does not read or print product, customer, or admin records.
+For an in-app check, `GET /api/health/database` returns only `{"status":"ok"}`
+or a generic `503` status; connection details and credentials stay server-side.
+
+The local `.env.local` file is not deployed to Vercel. Add the pooled
+`DATABASE_URL` to the required Vercel environments in **Project Settings →
+Environment Variables**, then redeploy. `DIRECT_URL` is used by migrations
+and is not needed by runtime admin login. Keep both values server-side.
 
 When a workbook does not yet exist in the database, seeding it requires explicit
 `SEED_BASIC_PRICE_INR` / `SEED_BASIC_ORIGINAL_PRICE_INR`,

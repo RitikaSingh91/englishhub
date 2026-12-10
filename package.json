@@ -7,6 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --conditions=react-server --import tsx --test src/lib/products/lifecycle.test.ts src/lib/products/learning-level.test.ts src/lib/products/pdf-mapping.test.ts src/lib/storage/workbook-storage-config.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

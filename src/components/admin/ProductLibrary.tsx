@@ -6,7 +6,7 @@ import { ProductEditor } from '@/components/admin/ProductEditor';
 
 type ProductStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 type StatusFilter = 'all' | ProductStatus;
-type LifecycleAction = 'publish' | 'unpublish';
+type LifecycleAction = 'publish' | 'unpublish' | 'archive' | 'restore';
 
 type Product = {
   id: string;
@@ -17,6 +17,7 @@ type Product = {
   originalPrice: string;
   category: string;
   status: ProductStatus;
+  archivedFromStatus: ProductStatus | null;
   pdfFileKey: string;
   productImage: string | null;
   productType: string;
@@ -69,6 +70,7 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
   const [loading, setLoading] = useState(true);
   const [canManageLifecycle, setCanManageLifecycle] = useState(false);
   const [updatingProductId, setUpdatingProductId] = useState<string | null>(null);
+  const [updatingAction, setUpdatingAction] = useState<LifecycleAction | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch('/api/admin/products', { cache: 'no-store', signal });
@@ -162,6 +164,7 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
 
   async function changeLifecycle(product: Product, action: LifecycleAction) {
     setUpdatingProductId(product.id);
+    setUpdatingAction(action);
     setError('');
     try {
       const response = await fetch(`/api/admin/products/${product.id}/status`, {
@@ -177,12 +180,27 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
       if (!result.product) throw new Error('The server did not return the updated product status.');
 
       const productName = product.productName;
-      if (result.product.status !== (action === 'unpublish' ? 'DRAFT' : 'PUBLISHED')) {
+      const expectedStatus: ProductStatus = action === 'publish'
+        ? 'PUBLISHED'
+        : action === 'unpublish'
+          ? 'DRAFT'
+          : action === 'archive'
+            ? 'ARCHIVED'
+            : product.archivedFromStatus === 'PUBLISHED'
+              ? 'PUBLISHED'
+              : 'DRAFT';
+      if (result.product.status !== expectedStatus) {
         throw new Error('The server returned an unexpected product status.');
       }
-      setMessage(action === 'unpublish'
-        ? `${productName} is now a draft and no longer appears on the public website.`
-        : `${productName} is published on the website.`);
+      const successMessages: Record<LifecycleAction, string> = {
+        publish: 'Published Successfully.',
+        unpublish: 'Unpublished Successfully.',
+        archive: `${productName} is archived and unavailable for purchase.`,
+        restore: result.product.status === 'PUBLISHED'
+          ? `${productName} is restored and published on the website.`
+          : `${productName} is restored as a draft.`,
+      };
+      setMessage(successMessages[action]);
       await refresh();
       return true;
     } catch (cause) {
@@ -190,6 +208,7 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
       return false;
     } finally {
       setUpdatingProductId(null);
+      setUpdatingAction(null);
     }
   }
 
@@ -245,6 +264,7 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
           <thead><tr><th>PDF title</th><th>Level</th><th>Category</th><th>Price</th><th>Status</th><th>Date added</th><th>Actions</th></tr></thead>
           <tbody>{visible.map((product) => {
             const isUpdating = updatingProductId === product.id;
+            const isLifecycleUpdating = updatingProductId !== null;
             return <tr key={product.id}>
               <td><strong>{product.productName}</strong></td>
               <td>{levelLabel(product.skillLevel)}</td>
@@ -255,15 +275,25 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
               <td><div className="admin-actions-row admin-product-actions">
                 <button type="button" className="admin-action-link" onClick={() => setViewing(product)}>View</button>
                 <button type="button" className="admin-action-link" onClick={() => { setEditing(product); setShowForm(true); }}>Edit</button>
-                {canManageLifecycle ? product.status === 'PUBLISHED' ? (
-                  <button type="button" className="admin-lifecycle-button is-neutral" disabled={isUpdating} onClick={() => void changeLifecycle(product, 'unpublish')}>
-                    {isUpdating ? 'Updating…' : 'Unpublish'}
+                {canManageLifecycle ? product.status === 'PUBLISHED' ? <>
+                  <button type="button" className="admin-lifecycle-button is-neutral" disabled={isLifecycleUpdating} onClick={() => void changeLifecycle(product, 'unpublish')}>
+                    {isUpdating && updatingAction === 'unpublish' ? 'Unpublishing...' : 'Unpublish'}
                   </button>
-                ) : (
-                  <button type="button" className="admin-lifecycle-button is-positive" disabled={isUpdating} onClick={() => void changeLifecycle(product, 'publish')}>
-                    {isUpdating ? 'Updating…' : 'Publish'}
+                  <button type="button" className="admin-lifecycle-button is-warning" disabled={isLifecycleUpdating} onClick={() => void changeLifecycle(product, 'archive')}>
+                    Archive
                   </button>
-                ) : null}
+                </> : product.status === 'ARCHIVED' ? (
+                  <button type="button" className="admin-lifecycle-button is-neutral" disabled={isLifecycleUpdating} onClick={() => void changeLifecycle(product, 'restore')}>
+                    {isUpdating ? 'Updating…' : 'Restore'}
+                  </button>
+                ) : <>
+                  <button type="button" className="admin-lifecycle-button is-positive" disabled={isLifecycleUpdating} onClick={() => void changeLifecycle(product, 'publish')}>
+                    {isUpdating && updatingAction === 'publish' ? 'Publishing...' : 'Publish'}
+                  </button>
+                  <button type="button" className="admin-lifecycle-button is-warning" disabled={isLifecycleUpdating} onClick={() => void changeLifecycle(product, 'archive')}>
+                    Archive
+                  </button>
+                </> : null}
                 <button type="button" className="admin-danger" onClick={() => void permanentlyDelete(product)}>Delete</button>
               </div></td>
             </tr>;
