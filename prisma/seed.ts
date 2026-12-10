@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config();
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaNeon } from '@prisma/adapter-neon';
@@ -14,6 +16,7 @@ import {
   SkillLevel,
 } from '@prisma/client';
 import workbookConfig from '../products.json';
+import { validateWorkbookPdf } from '../src/lib/storage/workbook-pdf-validation';
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 
@@ -37,6 +40,41 @@ const PRIVATE_PDF_KEYS = {
   adv: 'workbooks/pdf/advanced/advance-english.pdf',
   bundle: 'workbooks/pdf/basic/basic-english.pdf',
 } as const;
+
+async function ensureWorkbookPdfStored(fileKey: string) {
+  const filePath = path.resolve(process.cwd(), 'private', ...fileKey.split('/'));
+  const bytes = validateWorkbookPdf(await fs.readFile(filePath));
+  const existing = await prisma.workbookFile.findUnique({
+    where: { fileKey },
+    select: { fileSize: true, fileData: true },
+  });
+  if (existing) {
+    if (
+      existing.fileSize !== bytes.byteLength ||
+      !Buffer.from(existing.fileData).equals(bytes)
+    ) {
+      throw new Error(`Neon PDF binary does not match local seed file ${fileKey}.`);
+    }
+    return;
+  }
+
+  await prisma.workbookFile.create({
+    data: {
+      fileKey,
+      fileName: path.posix.basename(fileKey),
+      mimeType: 'application/pdf',
+      fileSize: bytes.byteLength,
+      fileData: Uint8Array.from(bytes),
+    },
+  });
+}
+
+async function associateWorkbookPdf(productId: string, fileKey: string) {
+  await prisma.workbookFile.updateMany({
+    where: { fileKey, productId: null },
+    data: { productId },
+  });
+}
 
 async function getOrCreateWorkbook(
   config: (typeof workbookConfig.products)[number],
@@ -81,6 +119,8 @@ async function main() {
   const basicConfig = getWorkbook('basic');
   const advancedConfig = getWorkbook('adv');
   const bundleConfig = getWorkbook('bundle');
+  await ensureWorkbookPdfStored(PRIVATE_PDF_KEYS.basic);
+  await ensureWorkbookPdfStored(PRIVATE_PDF_KEYS.adv);
   const basicWorkbook = await getOrCreateWorkbook(basicConfig, {
     productName: basicConfig.title,
     slug: basicConfig.slug,
@@ -106,6 +146,8 @@ async function main() {
     pdfFileKey: PRIVATE_PDF_KEYS.adv,
     status: ProductStatus.PUBLISHED,
   });
+  await associateWorkbookPdf(basicWorkbook.id, PRIVATE_PDF_KEYS.basic);
+  await associateWorkbookPdf(advancedWorkbook.id, PRIVATE_PDF_KEYS.adv);
 
   const bundleWorkbook = await getOrCreateWorkbook(bundleConfig, {
     productName: bundleConfig.title,
@@ -119,6 +161,7 @@ async function main() {
     pdfFileKey: PRIVATE_PDF_KEYS.bundle,
     status: ProductStatus.PUBLISHED,
   });
+  await associateWorkbookPdf(bundleWorkbook.id, PRIVATE_PDF_KEYS.bundle);
 
   // 2. Link bundle to individual component workbooks
   for (const component of [basicWorkbook, advancedWorkbook]) {

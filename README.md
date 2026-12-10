@@ -97,22 +97,15 @@ Run `npm run db:test` to resolve the runtime `DATABASE_URL` hostname and execute
 
 ### PDF storage and visibility
 
-Paid workbook PDFs are stored privately in `private/workbooks/pdf/{basic,intermediate,advanced}/` during local development. Product and download-entitlement rows store relative storage keys such as `workbooks/pdf/basic/basic-english.pdf`, never public URLs or filesystem paths. Admin uploads choose the category from the selected learning level and use a unique filename. Product publication remains a separate database operation. Public sample PDFs and previews live in `public/pdf/samples/`.
+Paid workbook PDFs are stored as binary PostgreSQL `BYTEA` values in Neon’s `workbook_files` table. Product and download-entitlement rows keep their existing relative keys such as `workbooks/pdf/basic/basic-english.pdf`; no product IDs or purchase records are replaced. Admin uploads choose the category from the selected learning level and use a unique filename. Public sample PDFs remain in `public/pdf/samples/`.
 
 The order-success and download APIs verify captured payment, purchase entitlement, token expiry, and download limits before streaming private PDF bytes. Paid PDFs must never be copied into `public/` or exposed through a storage URL. Only free sample materials are public.
 
-Local development uses the private filesystem. Production defaults to the S3-compatible private storage adapter because serverless filesystems (including Vercel) are not durable across deployments or instances. Configure a private bucket before enabling production uploads; the application reads and writes objects server-side and does not issue public URLs. Existing product and entitlement columns store storage keys, so no schema change is required.
+Uploads, admin previews, publishing checks, checkout preflight, payment email attachments, and secure customer downloads all read/write PDF bytes through the server-side Neon Prisma client. The database connection string is never exposed to the browser. The existing private filesystem is only a source for the one-time migration of already-referenced PDFs; new uploads are stored in Neon.
 
-Required production storage settings:
+The upload limit is 4 MB to stay below the serverless request-body ceiling, including multipart overhead. PDFs are validated as binary data and stored using PostgreSQL `BYTEA`, not Base64.
 
-- `WORKBOOK_STORAGE_DRIVER=s3`
-- `WORKBOOK_STORAGE_BUCKET`
-- `WORKBOOK_STORAGE_REGION`
-- `WORKBOOK_STORAGE_ACCESS_KEY_ID`
-- `WORKBOOK_STORAGE_SECRET_ACCESS_KEY`
-- Optional S3-compatible provider settings: `WORKBOOK_STORAGE_ENDPOINT` and `WORKBOOK_STORAGE_FORCE_PATH_STYLE`
-
-The bucket must remain private, with credentials scoped to the `workbooks/pdf/*` objects. The runtime needs `s3:GetObject` to verify, preview, and deliver PDFs; `s3:PutObject` to upload; and `s3:DeleteObject` only to clean up unreferenced uploads. It does not need public access or bucket listing. If an admin publish or upload request reports missing storage configuration, its response lists the exact missing environment variable names (never their values); access-denied responses identify the required object permission. Add the settings as server-side environment variables and redeploy. Do not set `WORKBOOK_STORAGE_DRIVER=local` in production because serverless filesystems are not durable. For existing local PDFs, first review `npm run db:migrate-workbook-storage` and apply the database key migration with `npm run db:migrate-workbook-storage -- --apply`. Then configure the production storage credentials and run `npm run storage:migrate-to-s3`; the script preserves local copies. Back up the database before applying path changes.
+Apply the additive Prisma migration with `npm run db:deploy`, then migrate existing referenced local files with `npm run db:migrate-workbook-pdfs`. The migration script verifies every referenced file and its PDF header before writing; it does not change product or entitlement keys and aborts without inserts if any source file is missing.
 
 ### Current data-model limits
 
@@ -122,7 +115,7 @@ The existing Prisma schema does not record file page counts, refund transactions
 
 Use **Admin → My PDFs** to upload a PDF, create or edit its database product record, and publish it. The public homepage, workbook listing, product detail pages, and checkout read active product records from Prisma. A successful publish revalidates the affected pages; the product appears without a code change or redeployment. The original entries in `products.json` remain bootstrap data for the existing storefront workbooks, not the publishing path for new dashboard products.
 
-Uploaded PDFs are saved under the selected private category and their validated relative storage key is saved on the product row before publishing. Use unique product slugs; duplicate slugs are rejected. Product details and the uploaded filename are confirmed in the admin UI after the database save succeeds.
+Uploaded PDFs are saved in Neon under the selected private category key before the product row is created. New products begin as drafts; the Publish action verifies the stored binary before changing status. Use unique product slugs; duplicate slugs are rejected. Product details and the uploaded filename are confirmed in the admin UI after the database save succeeds.
 1. **Brand & Contact Details:** Edit `src/data/site.ts`. To add Ritika's photo, save the image to `public/images/ritika.jpg` and set `creatorPhoto: '/images/ritika.jpg'`.
 2. **Blog Articles:** Add entries to `BLOG_POSTS` in `src/data/blog.ts`. New posts automatically appear on `/blog` and `/sitemap.xml`.
 3. **FAQs:** Edit `src/data/faq.ts`.
@@ -134,14 +127,13 @@ Uploaded PDFs are saved under the selected private category and their validated 
 The download API requires a valid expiring token linked to a confirmed, captured order, checks the purchase entitlement and download limit, and streams the mapped private PDF. Paid workbook files are not publicly addressable; only free samples under `public/pdf/samples/` are public.
 
 1. **Store workbook PDFs**
-   - Local Basic: `private/workbooks/pdf/basic/`
-   - Local Intermediate: `private/workbooks/pdf/intermediate/`
-   - Local Advanced: `private/workbooks/pdf/advanced/`
+   - Existing local migration sources: `private/workbooks/pdf/basic/`, `private/workbooks/pdf/intermediate/`, and `private/workbooks/pdf/advanced/`
+   - New uploads: PostgreSQL `BYTEA` in Neon’s `workbook_files` table
    - Public free samples: `public/pdf/samples/`
 2. **Configure product data**
    - Use **Admin → My PDFs** to upload and publish products. Product rows store private relative keys; the catalog and checkout read published rows from Prisma and do not expose those keys to customers.
 3. **Deployment storage**
-   - Use the S3-compatible private storage driver in production. Configure the bucket and server-side credentials before enabling uploads. Do not use a public bucket or grant public object access.
+   - Configure `DATABASE_URL` for the Neon database in Vercel’s server-side environment settings. No external file-storage provider or `WORKBOOK_STORAGE_*` variables are used.
 4. **Configure Razorpay in test mode**
    - Configure `NEXT_PUBLIC_RAZORPAY_KEY_ID` and server-only `RAZORPAY_SECRET_KEY_ID`. Test keys are recommended for development; live keys can create real charges, including from a local checkout.
    - The checkout callback verifies the payment signature server-side and confirms payment through Razorpay's API. The checkout flow does not require a Razorpay webhook secret.
@@ -166,13 +158,6 @@ Configure local values in `.env.local` and production values in the deployment p
 | `EMAIL_FROM` | Server | Verified Resend sender address |
 | `DATABASE_URL` | **Secret** | Neon PostgreSQL pooled connection string used by Prisma |
 | `DIRECT_URL` | **Secret** | Neon direct connection string for Prisma migrations |
-| `WORKBOOK_STORAGE_DRIVER` | Server | `local` for local development; `s3` for durable production storage |
-| `WORKBOOK_STORAGE_BUCKET` | **Secret/Server** | Private S3-compatible bucket containing paid workbooks |
-| `WORKBOOK_STORAGE_REGION` | Server | Bucket region |
-| `WORKBOOK_STORAGE_ACCESS_KEY_ID` | **Secret** | Server-side storage access key |
-| `WORKBOOK_STORAGE_SECRET_ACCESS_KEY` | **Secret** | Server-side storage secret |
-| `WORKBOOK_STORAGE_ENDPOINT` | Server (Optional) | Custom S3-compatible endpoint |
-| `WORKBOOK_STORAGE_FORCE_PATH_STYLE` | Server (Optional) | Force path-style addressing for compatible providers |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Public (Optional) | Google Analytics 4 measurement ID (`G-...`) |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Public (Optional) | Google Search Console meta verification token |
 
@@ -201,12 +186,12 @@ The storefront does not expose a separate authenticated customer purchase librar
 
 ---
 
-## Deploying to Netlify
+## Deploying to Netlify or Vercel
 
 1. Push the repository to GitHub/GitLab/Bitbucket.
 2. Import the repository in **Netlify** (includes `netlify.toml` configured with `@netlify/plugin-nextjs`) or deploy to Vercel.
 3. Set Build Command to `npm run build` and Publish Directory to `.next` where applicable.
-4. Add the required server-side environment variables in the deployment platform and configure a private S3-compatible bucket. Do not rely on the serverless application filesystem for uploaded PDFs.
+4. Configure the existing server-side Neon `DATABASE_URL` in the deployment platform. PDF bytes are stored in Neon PostgreSQL; no S3-compatible bucket or `WORKBOOK_STORAGE_*` variables are used.
 5. Deploy and verify:
    - `https://YOUR-DOMAIN/sitemap.xml`
    - `https://YOUR-DOMAIN/robots.txt`

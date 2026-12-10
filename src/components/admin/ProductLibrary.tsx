@@ -220,11 +220,12 @@ export function ProductLibrary({ initialSearch = '', initialNew = false, initial
     setPage(1);
   }
 
-  function saveProduct(successMessage: string) {
+  function saveProduct(successMessage: string, saveError?: string) {
     setMessage(successMessage);
-    setError('');
+    setError(saveError ?? '');
     setShowForm(false);
     setEditing(null);
+    void refresh();
     void refresh();
   }
 

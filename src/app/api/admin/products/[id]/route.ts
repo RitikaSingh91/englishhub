@@ -11,9 +11,8 @@ import { revalidateProductPages } from '@/lib/products/revalidation';
 import {
   downloadWorkbookPdf,
   InvalidWorkbookPdfError,
+  lockWorkbookPdfForUse,
   WorkbookPdfNotFoundError,
-  WorkbookStorageAccessError,
-  WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -34,17 +33,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return new NextResponse(new Uint8Array(contents), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${filename.replace(/["\\]/g, '_')}"`,
+        'Content-Disposition': `inline; filename="${filename.replace(/["\\]/g, '_')}"`,
         'Cache-Control': 'private, no-store',
       },
     });
   } catch (error) {
-    if (error instanceof WorkbookStorageAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
-    }
-    if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
-    }
     if (
       error instanceof WorkbookPdfNotFoundError ||
       (error instanceof Error && 'code' in error && error.code === 'ENOENT')
@@ -180,8 +173,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (available !== componentIds.length) return NextResponse.json({ error: 'One or more selected bundle products are unavailable.' }, { status: 400 });
       }
       const product = await prisma.$transaction(async (tx) => {
+        if (pdfFileChanged) {
+          await lockWorkbookPdfForUse(tx, pdfFileKey);
+        }
         await tx.productBundleItem.deleteMany({ where: { bundleId: id } });
         await tx.product.update({ where: { id }, data });
+        if (pdfFileChanged) {
+          await tx.workbookFile.updateMany({
+            where: { fileKey: pdfFileKey, productId: null },
+            data: { productId: id },
+          });
+        }
         if (componentIds.length) {
           await tx.productBundleItem.createMany({ data: componentIds.map((productId) => ({ bundleId: id, productId })) });
         }
@@ -190,15 +192,27 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       revalidateProductPages(currentProduct.slug, product.slug);
       return NextResponse.json({ product });
     }
-    const product = await prisma.product.update({ where: { id }, data });
+    const product = await prisma.$transaction(async (tx) => {
+      if (pdfFileChanged) {
+        await lockWorkbookPdfForUse(tx, pdfFileKey);
+      }
+      const updated = await tx.product.update({ where: { id }, data });
+      if (pdfFileChanged) {
+        await tx.workbookFile.updateMany({
+          where: { fileKey: pdfFileKey, productId: null },
+          data: { productId: id },
+        });
+      }
+      return updated;
+    });
     revalidateProductPages(currentProduct.slug, product.slug);
     return NextResponse.json({ product });
   } catch (error) {
-    if (error instanceof WorkbookStorageAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
+    if (error instanceof WorkbookPdfNotFoundError) {
+      return NextResponse.json({ error: 'The selected PDF is not stored in Neon.' }, { status: 400 });
     }
-    if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
+    if (error instanceof InvalidWorkbookPdfError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json({ error: 'A product with this title or slug already exists.' }, { status: 409 });

@@ -15,9 +15,8 @@ import { generateOrderNumber } from '@/lib/orders/fulfillment';
 import { generateOpaqueToken, hashToken } from '@/lib/orders/tokens';
 import {
   verifyWorkbookPdfAccessible,
+  InvalidWorkbookPdfError,
   WorkbookPdfNotFoundError,
-  WorkbookStorageAccessError,
-  WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 import {
   getRazorpayClient,
@@ -366,25 +365,15 @@ export async function POST(request: Request) {
     if (error instanceof UnavailableCheckoutProductError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
-    if (error instanceof WorkbookStorageConfigurationError) {
-      console.error(
-        'Checkout blocked because private workbook storage is not configured:',
-        error.configurationIssues
-      );
-      return NextResponse.json(
-        { error: 'Digital workbook delivery is temporarily unavailable. Please try again later.' },
-        { status: 503 }
-      );
-    }
-    if (error instanceof WorkbookStorageAccessError) {
-      console.error('Checkout blocked by private workbook storage permission:', error.permission);
-      return NextResponse.json(
-        { error: 'Digital workbook delivery is temporarily unavailable. Please try again later.' },
-        { status: 503 }
-      );
-    }
     if (error instanceof WorkbookPdfNotFoundError) {
       console.error('Checkout blocked because a published workbook PDF is missing.');
+      return NextResponse.json(
+        { error: 'One or more workbooks are temporarily unavailable. Please try again later.' },
+        { status: 503 }
+      );
+    }
+    if (error instanceof InvalidWorkbookPdfError) {
+      console.error('Checkout blocked because a published workbook PDF is invalid.');
       return NextResponse.json(
         { error: 'One or more workbooks are temporarily unavailable. Please try again later.' },
         { status: 503 }

@@ -9,7 +9,7 @@ export type PublishableLearningLevel =
 
 export type LearningLevelGroup = 'Basic' | 'Intermediate' | 'Advanced' | 'All Levels';
 
-export const MAX_PDF_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_UPLOAD_BYTES = 4 * 1024 * 1024;
 const PRIVATE_PDF_KEY_PATTERN =
   /^workbooks\/pdf\/(basic|intermediate|advanced)\/([a-zA-Z0-9._-]+\.pdf)$/;
 

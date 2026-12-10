@@ -10,14 +10,23 @@ import {
 } from '@/lib/products/learning-level';
 import {
   deleteWorkbookPdf,
+  InvalidWorkbookPdfError,
+  lockWorkbookPdfForUse,
   saveWorkbookPdf,
-  WorkbookStorageAccessError,
-  WorkbookStorageConfigurationError,
+  WorkbookPdfNotFoundError,
 } from '@/lib/storage/workbook-pdfs';
 
 export async function POST(request: Request) {
   if (!await requireAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
+    const requestLength = Number(request.headers.get('content-length'));
+    if (
+      Number.isFinite(requestLength) &&
+      requestLength > MAX_PDF_UPLOAD_BYTES + 64 * 1024
+    ) {
+      return NextResponse.json({ error: 'PDF must be 4 MB or smaller.' }, { status: 413 });
+    }
+
     const form = await request.formData();
     const file = form.get('file');
     const skillLevel = form.get('skillLevel');
@@ -26,7 +35,7 @@ export async function POST(request: Request) {
     if (!folder) return NextResponse.json({ error: 'Select Basic, Intermediate, or Advanced before uploading.' }, { status: 400 });
     if (file.type !== 'application/pdf') return NextResponse.json({ error: 'Only PDF files are accepted.' }, { status: 400 });
     if (!file.name.toLowerCase().endsWith('.pdf')) return NextResponse.json({ error: 'Choose a PDF file.' }, { status: 400 });
-    if (file.size > MAX_PDF_UPLOAD_BYTES) return NextResponse.json({ error: 'PDF must be 25 MB or smaller.' }, { status: 400 });
+    if (file.size > MAX_PDF_UPLOAD_BYTES) return NextResponse.json({ error: 'PDF must be 4 MB or smaller.' }, { status: 413 });
     if (file.size < 5) return NextResponse.json({ error: 'The uploaded file is not a valid PDF.' }, { status: 400 });
 
     const originalName = file.name.replace(/^.*[\\/]/, '');
@@ -36,34 +45,15 @@ export async function POST(request: Request) {
       .replace(/-+/g, '-')
       .slice(0, 120) || 'workbook';
     const fileKey = `workbooks/pdf/${folder}/${randomUUID()}-${safeName}.pdf`;
-    const bytes = Buffer.from(await file.arrayBuffer());
-    if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
-      return NextResponse.json({ error: 'The uploaded file does not have a valid PDF header.' }, { status: 400 });
-    }
     if (!isUploadedPrivatePdfKeyForLevel(fileKey, skillLevel)) {
       return NextResponse.json({ error: 'Unable to create a safe storage reference for this PDF.' }, { status: 400 });
     }
-    await saveWorkbookPdf(fileKey, bytes);
+    const bytes = Buffer.from(await file.arrayBuffer());
+    await saveWorkbookPdf(fileKey, bytes, originalName);
     return NextResponse.json({ fileKey, fileName: originalName, size: file.size, skillLevel });
   } catch (error) {
-    if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 503 }
-      );
-    }
-    if (error instanceof WorkbookStorageAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
-    }
-    if (
-      error instanceof Error &&
-      'code' in error &&
-      (error.code === 'EROFS' || error.code === 'EACCES')
-    ) {
-      return NextResponse.json(
-        { error: 'The configured local private workbook storage is not writable.' },
-        { status: 503 }
-      );
+    if (error instanceof InvalidWorkbookPdfError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error('Admin PDF upload error:', error);
     return NextResponse.json({ error: 'Unable to upload PDF.' }, { status: 500 });
@@ -82,25 +72,38 @@ export async function DELETE(request: Request) {
     }
 
     const prisma = getPrisma();
-    const [productReference, downloadReference] = await Promise.all([
-      prisma.product.findFirst({ where: { pdfFileKey: fileKey }, select: { id: true } }),
-      prisma.digitalDownload.findFirst({ where: { downloadUrlKey: fileKey }, select: { id: true } }),
-    ]);
-    if (productReference || downloadReference) {
+    const canDelete = await prisma.$transaction(async (tx) => {
+      try {
+        await lockWorkbookPdfForUse(tx, fileKey);
+      } catch (error) {
+        if (error instanceof WorkbookPdfNotFoundError) return true;
+        throw error;
+      }
+
+      const productReference = await tx.product.findFirst({
+        where: { pdfFileKey: fileKey },
+        select: { id: true },
+      });
+      const downloadReference = await tx.digitalDownload.findFirst({
+        where: { downloadUrlKey: fileKey },
+        select: { id: true },
+      });
+      if (productReference || downloadReference) return false;
+
+      await deleteWorkbookPdf(tx, fileKey);
+      return true;
+    });
+    if (!canDelete) {
       return NextResponse.json(
         { error: 'This PDF is still referenced by a product or customer entitlement and cannot be removed.' },
         { status: 409 }
       );
     }
 
-    await deleteWorkbookPdf(fileKey);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
-    }
-    if (error instanceof WorkbookStorageAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
+    if (error instanceof InvalidWorkbookPdfError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error('Admin PDF cleanup error:', error);
     return NextResponse.json({ error: 'Unable to clean up the unreferenced PDF.' }, { status: 500 });

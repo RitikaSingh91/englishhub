@@ -14,8 +14,6 @@ import {
   downloadWorkbookPdf,
   InvalidWorkbookPdfError,
   WorkbookPdfNotFoundError,
-  WorkbookStorageAccessError,
-  WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
 const lifecycleActions: ProductLifecycleAction[] = [
@@ -157,83 +155,81 @@ export async function POST(
       }
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const latest = await tx.product.findUnique({
-        where: { id },
-        select: {
-          slug: true,
-          status: true,
-          archivedFromStatus: true,
-          productType: true,
-          skillLevel: true,
-          pdfFileKey: true,
-          bundleComponents: {
-            select: {
-              product: {
-                select: {
-                  id: true,
-                  status: true,
-                  productType: true,
-                  skillLevel: true,
-                  pdfFileKey: true,
-                },
+    const latest = await prisma.product.findUnique({
+      where: { id },
+      select: {
+        slug: true,
+        status: true,
+        archivedFromStatus: true,
+        productType: true,
+        skillLevel: true,
+        pdfFileKey: true,
+        bundleComponents: {
+          select: {
+            product: {
+              select: {
+                id: true,
+                status: true,
+                productType: true,
+                skillLevel: true,
+                pdfFileKey: true,
               },
             },
           },
         },
-      });
-      if (!latest) {
-        throw new LifecycleRequestError('Product not found.', 404);
-      }
-
-      const next = transitionProductStatus(latest, action);
-      if (
-        !next ||
-        latest.status !== current.status ||
-        latest.archivedFromStatus !== current.archivedFromStatus ||
-        latest.pdfFileKey !== current.pdfFileKey ||
-        latest.productType !== current.productType ||
-        latest.skillLevel !== current.skillLevel ||
-        getBundleComponentSignature(latest.bundleComponents) !==
-          getBundleComponentSignature(current.bundleComponents)
-      ) {
-        throw new LifecycleRequestError(
-          'The product changed while this action was being processed. Refresh and try again.',
-          409
-        );
-      }
-      if (
-        next.status === ProductStatus.PUBLISHED &&
-        latest.productType === ProductType.BUNDLE_PDF &&
-        !areBundleComponentsPublished(
-          latest.bundleComponents.map(({ product }) => product.status)
-        )
-      ) {
-        throw new LifecycleRequestError(
-          'Publish every included workbook before publishing this bundle.',
-          409
-        );
-      }
-
-      const result = await tx.product.updateMany({
-        where: {
-          id,
-          status: latest.status,
-          archivedFromStatus: latest.archivedFromStatus,
-          pdfFileKey: latest.pdfFileKey,
-          productType: latest.productType,
-          skillLevel: latest.skillLevel,
-        },
-        data: next,
-      });
-      if (result.count !== 1) {
-        throw new LifecycleRequestError(
-          'The product changed while this action was being processed. Refresh and try again.',
-          409
-        );
-      }
-      return { slug: latest.slug, ...next };
+      },
     });
+    if (!latest) {
+      throw new LifecycleRequestError('Product not found.', 404);
+    }
+
+    const next = transitionProductStatus(latest, action);
+    if (
+      !next ||
+      latest.status !== current.status ||
+      latest.archivedFromStatus !== current.archivedFromStatus ||
+      latest.pdfFileKey !== current.pdfFileKey ||
+      latest.productType !== current.productType ||
+      latest.skillLevel !== current.skillLevel ||
+      getBundleComponentSignature(latest.bundleComponents) !==
+        getBundleComponentSignature(current.bundleComponents)
+    ) {
+      throw new LifecycleRequestError(
+        'The product changed while this action was being processed. Refresh and try again.',
+        409
+      );
+    }
+    if (
+      next.status === ProductStatus.PUBLISHED &&
+      latest.productType === ProductType.BUNDLE_PDF &&
+      !areBundleComponentsPublished(
+        latest.bundleComponents.map(({ product }) => product.status)
+      )
+    ) {
+      throw new LifecycleRequestError(
+        'Publish every included workbook before publishing this bundle.',
+        409
+      );
+    }
+
+    const result = await prisma.product.updateMany({
+      where: {
+        id,
+        status: latest.status,
+        archivedFromStatus: latest.archivedFromStatus,
+        pdfFileKey: latest.pdfFileKey,
+        productType: latest.productType,
+        skillLevel: latest.skillLevel,
+      },
+      data: next,
+    });
+    if (result.count !== 1) {
+      throw new LifecycleRequestError(
+        'The product changed while this action was being processed. Refresh and try again.',
+        409
+      );
+    }
+    const updated = { slug: latest.slug, ...next };
 
     revalidateProductPages(current.slug, updated.slug);
     return NextResponse.json({ product: updated });
@@ -243,23 +239,6 @@ export async function POST(
         { error: error.message },
         { status: error.statusCode }
       );
-    }
-    if (error instanceof WorkbookStorageConfigurationError) {
-      console.error(
-        'Product lifecycle update requires workbook storage configuration:',
-        error.configurationIssues
-      );
-      return NextResponse.json(
-        { error: error.message },
-        { status: 503 }
-      );
-    }
-    if (error instanceof WorkbookStorageAccessError) {
-      console.error(
-        'Product lifecycle update lacks private workbook storage permission:',
-        error.permission
-      );
-      return NextResponse.json({ error: error.message }, { status: 503 });
     }
     if (error instanceof WorkbookPdfNotFoundError) {
       return NextResponse.json(

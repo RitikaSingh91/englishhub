@@ -38,7 +38,7 @@ function getEditorLevel(level?: string) {
     : 'BASIC';
 }
 
-export function ProductEditor({ product, canPublish, onCancel, onSaved }: { product: Product | null; canPublish: boolean; onCancel?: () => void; onSaved?: (message: string) => void }) {
+export function ProductEditor({ product, canPublish, onCancel, onSaved }: { product: Product | null; canPublish: boolean; onCancel?: () => void; onSaved?: (message: string, error?: string) => void }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [level, setLevel] = useState(() => getEditorLevel(product?.skillLevel));
@@ -55,7 +55,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
       return Promise.reject(new Error('Choose a valid PDF file.'));
     }
     if (file.size > MAX_PDF_UPLOAD_BYTES) {
-      return Promise.reject(new Error('PDF must be 25 MB or smaller.'));
+      return Promise.reject(new Error(`PDF must be ${MAX_PDF_UPLOAD_BYTES / (1024 * 1024)} MB or smaller.`));
     }
 
     setUploadProgress(0);
@@ -129,6 +129,8 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
     setSaving(true);
     setError('');
     let uploadedKey = '';
+    let productSaved = false;
+    let fileName = selectedFile?.name ?? product?.pdfFileKey.split('/').pop() ?? 'PDF';
     try {
       if (selectedFile) {
         uploadedKey = await uploadPdf(selectedFile, skillLevel);
@@ -144,7 +146,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
         ...(uploadedKey ? { pdfFileKey: uploadedKey } : {}),
         productImage: product?.productImage ?? null,
         productType: product?.productType ?? 'WORKBOOK_PDF',
-        ...(!product ? { status: publish ? 'PUBLISHED' : 'DRAFT' } : {}),
+        ...(!product ? { status: 'DRAFT' } : {}),
       };
       const response = await fetch(product ? `/api/admin/products/${product.id}` : '/api/admin/products', {
         method: product ? 'PATCH' : 'POST',
@@ -153,13 +155,32 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
       });
       const result = await response.json() as {
         error?: string;
-        product?: { status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; pdfFileKey: string };
+        product?: { id: string; status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; pdfFileKey: string };
       };
       if (!response.ok) throw new Error(result.error ?? 'Could not save product.');
-      const fileName =
-        selectedFile?.name ??
-        result.product?.pdfFileKey.split('/').pop() ??
-        'PDF';
+      productSaved = true;
+      fileName = selectedFile?.name ?? result.product?.pdfFileKey.split('/').pop() ?? 'PDF';
+      if (!product && publish && result.product) {
+        const publishResponse = await fetch(`/api/admin/products/${result.product.id}/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'publish' }),
+        });
+        const publishResult = await publishResponse.json() as {
+          error?: string;
+          product?: { status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' };
+        };
+        if (!publishResponse.ok) {
+          const publishError = publishResult.error ?? 'Could not publish PDF.';
+          if (onSaved) {
+            onSaved(`${fileName} saved as a draft.`, `Publishing failed: ${publishError}`);
+          } else {
+            setError(`The PDF was saved as a draft, but publishing failed: ${publishError}`);
+          }
+          return;
+        }
+        result.product.status = publishResult.product?.status ?? 'PUBLISHED';
+      }
       const successMessage = product
         ? `${fileName} updated successfully.`
         : `${fileName} ${result.product?.status === 'PUBLISHED' ? 'published successfully.' : 'saved as a draft.'}`;
@@ -170,7 +191,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
       }
     } catch (cause) {
       let message = cause instanceof Error ? cause.message : 'Could not save product.';
-      if (uploadedKey) {
+      if (!productSaved && uploadedKey) {
         try {
           const cleanup = await fetch('/api/admin/uploads', {
             method: 'DELETE',
@@ -218,7 +239,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
               setError('Choose a valid PDF file.');
             } else if (file.size > MAX_PDF_UPLOAD_BYTES) {
               setSelectedFile(null);
-              setError('PDF must be 25 MB or smaller.');
+              setError(`PDF must be ${MAX_PDF_UPLOAD_BYTES / (1024 * 1024)} MB or smaller.`);
             } else {
               setSelectedFile(file);
               setError('');
@@ -242,7 +263,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
               setError('Choose a valid PDF file.');
             } else if (file.size > MAX_PDF_UPLOAD_BYTES) {
               setSelectedFile(null);
-              setError('PDF must be 25 MB or smaller.');
+              setError(`PDF must be ${MAX_PDF_UPLOAD_BYTES / (1024 * 1024)} MB or smaller.`);
             } else {
               setSelectedFile(file);
               setError('');
@@ -252,7 +273,7 @@ export function ProductEditor({ product, canPublish, onCancel, onSaved }: { prod
         >
           <span className="admin-upload-icon" aria-hidden="true">↑</span>
           <strong>{product?.productType === 'BUNDLE_PDF' ? 'Bundle files are managed through included workbooks' : 'Click to upload or drag and drop your PDF'}</strong>
-          <small>PDF only · Up to 25 MB</small>
+          <small>PDF only · Up to {MAX_PDF_UPLOAD_BYTES / (1024 * 1024)} MB</small>
         </button>
         {selectedFile ? <span className="admin-file-meta">{selectedFile.name} · {formatBytes(selectedFile.size)}</span> : product?.pdfFileKey ? <span className="admin-file-meta">Current file: {product.pdfFileKey.split('/').pop()} · Choose a new PDF to replace it</span> : null}
         {uploading ? <span className="admin-upload-progress" role="status"><span style={{ width: `${uploadProgress}%` }} />Uploading… {uploadProgress}%</span> : null}

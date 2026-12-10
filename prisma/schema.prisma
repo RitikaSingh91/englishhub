@@ -228,9 +228,28 @@ model Product {
   reviews          Review[]
   bundleComponents ProductBundleItem[] @relation("BundleParent")
   includedInBundle ProductBundleItem[] @relation("BundleChild")
+  workbookFiles    WorkbookFile[]      @relation("UploadedWorkbookFiles")
 
   @@index([status, productType])
+  @@index([pdfFileKey])
   @@map("products")
+}
+
+model WorkbookFile {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String?  @map("product_id") @db.Uuid
+  fileKey   String   @unique @map("file_key") @db.VarChar(255)
+  fileName  String   @map("file_name") @db.VarChar(255)
+  mimeType  String   @default("application/pdf") @map("mime_type") @db.VarChar(100)
+  fileSize  Int      @map("file_size")
+  fileData  Bytes    @map("file_data") @db.ByteA
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product Product? @relation("UploadedWorkbookFiles", fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt])
+  @@map("workbook_files")
 }
 
 model ProductBundleItem {
@@ -357,6 +376,7 @@ model DigitalDownload {
   @@index([userId])
   @@index([orderId])
   @@index([downloadStatus, expiresAt])
+  @@index([downloadUrlKey])
   @@map("digital_downloads")
 }
 

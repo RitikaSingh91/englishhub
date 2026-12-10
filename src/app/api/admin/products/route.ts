@@ -12,9 +12,8 @@ import { revalidateProductPages } from '@/lib/products/revalidation';
 import {
   downloadWorkbookPdf,
   InvalidWorkbookPdfError,
+  lockWorkbookPdfForUse,
   WorkbookPdfNotFoundError,
-  WorkbookStorageAccessError,
-  WorkbookStorageConfigurationError,
 } from '@/lib/storage/workbook-pdfs';
 
 export async function GET() {
@@ -94,12 +93,8 @@ export async function POST(request: Request) {
     if (productType !== 'BUNDLE_PDF' && componentIds.length) {
       return NextResponse.json({ error: 'Only bundles can include other products.' }, { status: 400 });
     }
-    const status = raw.status === undefined ? ProductStatus.DRAFT : raw.status;
-    if (status !== ProductStatus.DRAFT && status !== ProductStatus.PUBLISHED) {
-      return NextResponse.json({ error: 'New products must be saved as a draft or published.' }, { status: 400 });
-    }
-    if (status === ProductStatus.PUBLISHED && !canManageProductLifecycle(admin.role)) {
-      return NextResponse.json({ error: 'You do not have permission to publish products.' }, { status: 403 });
+    if (raw.status !== undefined && raw.status !== ProductStatus.DRAFT) {
+      return NextResponse.json({ error: 'New products must be saved as a draft before they can be published.' }, { status: 400 });
     }
     if (raw.isActive !== undefined) {
       return NextResponse.json({ error: 'Use the product status field to set publication state.' }, { status: 400 });
@@ -130,32 +125,40 @@ export async function POST(request: Request) {
       if (available !== componentIds.length) return NextResponse.json({ error: 'One or more selected bundle products are unavailable.' }, { status: 400 });
     }
 
-    const product = await prisma.product.create({ data: {
-      productName,
-      slug,
-      description,
-      productType,
-      skillLevel,
-      category,
-      price,
-      originalPrice,
-      productImage: typeof raw.productImage === 'string' && raw.productImage.trim() ? raw.productImage.trim() : null,
-      pdfFileKey,
-      status,
-      ...(componentIds.length ? {
-        bundleComponents: {
-          create: componentIds.map((productId: string) => ({ product: { connect: { id: productId } } })),
-        },
-      } : {}),
-    } });
+    const product = await prisma.$transaction(async (tx) => {
+      await lockWorkbookPdfForUse(tx, pdfFileKey);
+      const created = await tx.product.create({ data: {
+        productName,
+        slug,
+        description,
+        productType,
+        skillLevel,
+        category,
+        price,
+        originalPrice,
+        productImage: typeof raw.productImage === 'string' && raw.productImage.trim() ? raw.productImage.trim() : null,
+        pdfFileKey,
+        status: ProductStatus.DRAFT,
+        ...(componentIds.length ? {
+          bundleComponents: {
+            create: componentIds.map((productId: string) => ({ product: { connect: { id: productId } } })),
+          },
+        } : {}),
+      } });
+      await tx.workbookFile.updateMany({
+        where: { fileKey: pdfFileKey, productId: null },
+        data: { productId: created.id },
+      });
+      return created;
+    });
     revalidateProductPages(product.slug);
     return NextResponse.json({ product }, { status: 201 });
   } catch (error) {
-    if (error instanceof WorkbookStorageAccessError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
+    if (error instanceof WorkbookPdfNotFoundError) {
+      return NextResponse.json({ error: 'The uploaded PDF could not be found in Neon storage.' }, { status: 400 });
     }
-    if (error instanceof WorkbookStorageConfigurationError) {
-      return NextResponse.json({ error: error.message }, { status: 503 });
+    if (error instanceof InvalidWorkbookPdfError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return NextResponse.json(
